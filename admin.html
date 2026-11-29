@@ -966,7 +966,20 @@ async function preparerVisages() {
   } catch (e) { $("consigne").textContent = e.message; modelesCharges = null; }
   try { visagesConnus = (await api("admin_visages")).visages; } catch (e) {}
 }
-const opts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+/* Détection plus tolérante pour l'inscription : on essaie plusieurs tailles d'analyse
+   (un visage très proche, un peu tourné ou mal éclairé est mieux vu à une autre taille) */
+const TAILLES = [416, 320, 512, 224];
+let tailleOk = 416;
+const opts = t => new faceapi.TinyFaceDetectorOptions({ inputSize: t || tailleOk, scoreThreshold: 0.4 });
+async function detecter(v, complet) {
+  const ordre = [tailleOk].concat(TAILLES.filter(t => t !== tailleOk));
+  for (const t of ordre) {
+    let r = null;
+    try { r = complet ? await faceapi.detectSingleFace(v, opts(t)).withFaceLandmarks().withFaceDescriptor() : await faceapi.detectSingleFace(v, opts(t)); } catch (e) {}
+    if (r) { tailleOk = t; return r; }
+  }
+  return null;
+}
 
 /* Caméra : arrière par défaut sur téléphone/tablette (l'agent photographie l'étudiant), avant sur ordinateur */
 const estMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
@@ -1009,13 +1022,13 @@ let enCapture = false;
 async function boucleApercu() {
   const v = $("video"), cv = $("dessin");
   if (!$("ongVisages").classList.contains("cache") && v.videoWidth && !enCapture) {
-    let r = null; try { r = await faceapi.detectSingleFace(v, opts()); } catch (e) {}
+    const r = await detecter(v, false);
     cv.width = v.videoWidth; cv.height = v.videoHeight; const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height);
     if (r) {
       const b = r.box, assezGrand = b.width > v.videoWidth * 0.22;
       x.strokeStyle = assezGrand ? "#4ade80" : "#facc15"; x.lineWidth = 4; x.strokeRect(b.x, b.y, b.width, b.height);
       $("consigne").textContent = assezGrand ? "Visage bien placé ✔" : "Rapprochez-vous de la caméra";
-    } else $("consigne").textContent = "Aucun visage détecté";
+    } else $("consigne").textContent = "Aucun visage détecté – visage de face, bien éclairé, à 40-60 cm";
   }
   setTimeout(boucleApercu, 300);
 }
@@ -1045,7 +1058,7 @@ $("btnCapturer").onclick = async () => {
     $("compte").textContent = "";
     let r = null;
     for (let essai = 0; essai < 4 && !r; essai++) {
-      try { r = await faceapi.detectSingleFace($("video"), opts()).withFaceLandmarks().withFaceDescriptor(); } catch (e) {}
+      r = await detecter($("video"), true);
       if (!r) await attendre(250);
     }
     if (!r) { $("consigne").textContent = "❌ Visage non détecté – photo ignorée"; await attendre(800); continue; }
