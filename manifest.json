@@ -1,0 +1,14 @@
+{
+  "name": "IFS-BK Présence",
+  "short_name": "IFS Présence",
+  "start_url": "borne.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1E2A78",
+  "theme_color": "#1E2A78",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

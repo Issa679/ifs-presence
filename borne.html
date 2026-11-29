@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0E6DB5">
+<title>Présence</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root { --bleu: #0E6DB5; --bleu-f: #0A5592; --indigo: #3B4A9E; --indigo-f: #1E2A78; --ciel: #88CDF2; --jaune: #FCD800; --orange: #F29C24;
+    --vert: #0D8432; --vert-c: #16A34A; --rouge: #DC2626; --fond: #F4F6FA; --bord: #E8ECF3; --texte: #101828; --gris: #667085; --gris-c: #98A2B3;
+    --ombre: 0 1px 2px rgba(16,24,40,.04), 0 6px 20px rgba(16,24,40,.06); }
+  html, body { margin: 0; height: 100%; font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; user-select: none; color: var(--texte); background: var(--fond); }
+  svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  @keyframes monte { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.88); } 60% { opacity: 1; transform: scale(1.03); } 100% { transform: none; } }
+  @keyframes respire { 0%,100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  @keyframes onde { from { transform: scale(.8); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
+  @keyframes balaye { 0% { top: 8%; } 50% { top: 88%; } 100% { top: 8%; } }
+  @keyframes coche { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(74,222,128,.6); } 70% { box-shadow: 0 0 0 7px rgba(74,222,128,0); } 100% { box-shadow: 0 0 0 0 rgba(74,222,128,0); } }
+
+  #appli { height: 100%; display: grid; grid-template-rows: auto 1fr; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+  /* ===== bandeau ===== */
+  .heros { position: relative; overflow: hidden; margin: 16px 18px 0; border-radius: 20px; padding: 16px 22px 18px; color: white;
+    background: linear-gradient(120deg, var(--bleu) 0%, var(--bleu-f) 50%, var(--indigo-f) 100%); box-shadow: 0 14px 36px rgba(14,109,181,.25); }
+  .heros::before, .heros::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.07); pointer-events: none; }
+  .heros::before { width: 320px; height: 320px; right: -80px; top: -170px; }
+  .heros::after { width: 200px; height: 200px; right: 240px; bottom: -140px; }
+  .ligneH { display: flex; align-items: center; gap: 14px; position: relative; z-index: 1; }
+  .pastilleLogo { width: 50px; height: 50px; border-radius: 14px; background: white; display: flex; align-items: center; justify-content: center; flex: none; }
+  .pastilleLogo img { width: 40px; }
+  .ligneH .nom { flex: 1; min-width: 0; }
+  .ligneH .nom b { display: block; font-size: 22px; font-weight: 800; line-height: 1.15; }
+  .ligneH .nom span { font-size: 13px; color: rgba(255,255,255,.8); }
+  .pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; padding: 5px 12px; border-radius: 99px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.22); white-space: nowrap; }
+  .pill.live { background: rgba(22,163,74,.28); border-color: rgba(134,239,172,.45); }
+  .pill.live i { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; animation: pulse 1.8s infinite; }
+  #etat.attente { background: rgba(242,156,36,.85); border-color: transparent; } #etat.erreur { background: rgba(220,38,38,.85); border-color: transparent; }
+  #etat.attente i, #etat.erreur i { background: white; animation: none; }
+  #horloge { font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .tuiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 14px; position: relative; z-index: 1; }
+  .tuile { display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 10px 14px; }
+  .tuile .ic { width: 38px; height: 38px; border-radius: 11px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+  .tuile b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .tuile span { font-size: 12px; color: rgba(255,255,255,.8); }
+  .tuile b.pop { animation: pop .5s ease; }
+
+  /* ===== contenu ===== */
+  main { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; padding: 18px; min-height: 0; }
+  @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  .carte { background: white; border: 1px solid var(--bord); border-radius: 18px; box-shadow: var(--ombre); }
+  .carteCam { padding: 12px; display: flex; min-height: 0; }
+  #cadre { position: relative; flex: 1; background: #0b1340; border-radius: 14px; overflow: hidden; min-height: 0; }
+  #cadre video, #cadre canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  .coin { position: absolute; width: 54px; height: 54px; border: 6px solid var(--jaune); transition: border-color .2s; z-index: 2; }
+  .coin.hg { left: 16px; top: 16px; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+  .coin.hd { right: 16px; top: 16px; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+  .coin.bg { left: 16px; bottom: 16px; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
+  .coin.bd { right: 16px; bottom: 16px; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+  #cadre.reconnu .coin { border-color: #4ADE80; } #cadre.inconnu .coin { border-color: #F87171; }
+  #ligneScan { position: absolute; left: 6%; right: 6%; height: 3px; background: linear-gradient(90deg, transparent, var(--jaune), transparent); box-shadow: 0 0 14px var(--jaune); animation: balaye 3.2s ease-in-out infinite; z-index: 2; opacity: .8; }
+  #cadre.reconnu #ligneScan, #cadre.inconnu #ligneScan { opacity: 0; }
+  #consigne { position: absolute; left: 0; right: 0; bottom: 0; padding: 36px 12px 16px; text-align: center; font-size: 20px; font-weight: 700; color: white; background: linear-gradient(transparent, rgba(11,19,64,.92)); z-index: 3; }
+  #progReco { position: absolute; left: 0; bottom: 0; height: 6px; width: 0; background: linear-gradient(90deg, var(--vert-c), #4ADE80); transition: width .2s; z-index: 4; }
+
+  #droite { display: flex; flex-direction: column; gap: 18px; min-height: 0; }
+  #resultat { flex: 1.4; padding: 22px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 7px; position: relative; overflow: hidden; min-height: 0; }
+  #resultat::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: var(--ton, linear-gradient(90deg, var(--indigo), var(--bleu), var(--ciel), var(--jaune), var(--vert-c))); }
+  #resultat.anime > * { animation: monte .45s ease both; }
+  #resultat.anime > *:nth-child(2) { animation-delay: .06s; } #resultat.anime > *:nth-child(3) { animation-delay: .12s; } #resultat.anime > *:nth-child(4) { animation-delay: .18s; } #resultat.anime > *:nth-child(5) { animation-delay: .24s; }
+  #resultat.carteAnime { animation: pop .45s ease; }
+  #resultat .salut { font-size: 14px; font-weight: 700; color: var(--ton-t, var(--bleu)); text-transform: uppercase; letter-spacing: .08em; }
+  #resultat .grand { font-size: 34px; font-weight: 800; line-height: 1.1; }
+  #resultat .moyen { font-size: 22px; font-weight: 700; color: var(--ton-t, var(--bleu)); }
+  #resultat .petit { font-size: 15px; color: var(--gris); }
+  #resultat .pastille { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; font-weight: 700; font-size: 14px; background: var(--ton-f, #F2F4F7); color: var(--ton-t, #344054); }
+  .portrait { position: relative; width: 128px; height: 128px; margin-bottom: 4px; }
+  .portrait img { width: 128px; height: 128px; border-radius: 28px; object-fit: cover; border: 5px solid var(--ton-t, var(--bleu)); }
+  .portrait .badgeOk { position: absolute; right: -8px; bottom: -8px; width: 44px; height: 44px; border-radius: 50%; background: var(--ton-t, var(--vert-c)); border: 4px solid white; display: flex; align-items: center; justify-content: center; }
+  .portrait .badgeOk svg path { stroke-dasharray: 60; animation: coche .5s .25s ease both; }
+  #resultat.arrivee { --ton: var(--vert-c); --ton-t: var(--vert-c); --ton-f: #ECFDF3; }
+  #resultat.retard { --ton: var(--orange); --ton-t: #B45309; --ton-f: #FFFAEB; }
+  #resultat.depart { --ton: var(--bleu); --ton-t: var(--bleu); --ton-f: #EAF3FB; }
+  #resultat.doublon { --ton: var(--indigo); --ton-t: var(--indigo); --ton-f: #EEF0FA; }
+  #resultat.erreur { --ton: var(--rouge); --ton-t: var(--rouge); --ton-f: #FEF2F2; }
+  .repos { position: relative; width: 140px; height: 140px; display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+  .repos::before, .repos::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid var(--ciel); animation: onde 2.6s ease-out infinite; }
+  .repos::after { animation-delay: 1.3s; }
+  .repos img { width: 104px; border-radius: 50%; animation: respire 3s ease-in-out infinite; }
+
+  .carteDerniers { flex: 1; padding: 16px 18px; min-height: 0; display: flex; flex-direction: column; }
+  .carteDerniers .tete { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .carteDerniers h3 { margin: 0; font-size: 15px; }
+  .carteDerniers .tete span { font-size: 12px; color: var(--gris-c); }
+  #derniers { overflow: hidden; flex: 1; }
+  .evt { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--bord); animation: monte .35s ease both; }
+  .evt:last-child { border-bottom: 0; }
+  .evt .av { width: 36px; height: 36px; border-radius: 11px; color: white; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex: none; }
+  .evt .qui { flex: 1; min-width: 0; font-size: 13.5px; } .evt .qui b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .evt .qui small { color: var(--gris-c); font-size: 12px; }
+  .evt .h { text-align: right; font-size: 13px; font-weight: 700; } .evt .h small { display: block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 99px; margin-top: 3px; }
+  .t-arr { background: #ECFDF3; color: var(--vert-c); } .t-ret { background: #FFFAEB; color: #B45309; } .t-dep { background: #EAF3FB; color: var(--bleu); }
+  .videTxt { color: var(--gris-c); font-size: 13px; text-align: center; padding: 18px 6px; }
+
+  /* ===== démarrage ===== */
+  #demarrage { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; text-align: center; padding: 20px; z-index: 5; overflow: hidden;
+    background: radial-gradient(circle at 15% 20%, rgba(136,205,242,.35), transparent 40%), radial-gradient(circle at 85% 85%, rgba(252,216,0,.2), transparent 40%), linear-gradient(135deg, var(--indigo-f), var(--bleu)); color: white; }
+  #demarrage::before { content: ""; position: absolute; width: 460px; height: 460px; border-radius: 50%; background: rgba(255,255,255,.06); right: -140px; top: -140px; }
+  #demarrage .carteLogo { background: white; border-radius: 22px; padding: 18px 26px; animation: pop .6s ease both; box-shadow: 0 24px 50px rgba(0,0,0,.3); position: relative; }
+  #demarrage .carteLogo img { width: 300px; max-width: 70vw; display: block; }
+  #demarrage h2 { font-size: 28px; margin: 8px 0 0; animation: monte .5s .15s ease both; position: relative; }
+  #demarrage p { color: rgba(255,255,255,.85); margin: 0; max-width: 540px; line-height: 1.5; animation: monte .5s .25s ease both; position: relative; }
+  #demarrage button { font: inherit; font-size: 20px; font-weight: 700; padding: 15px 34px; border-radius: 14px; border: 0; background: var(--jaune); color: var(--indigo-f); box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: monte .5s .35s ease both; position: relative; cursor: pointer; }
+  #demarrage button:disabled { opacity: .55; }
+  .cache { display: none !important; }
+  @media (max-height: 700px) { .tuiles { display: none; } #horloge { font-size: 30px; } }
+</style>
+</head>
+<body>
+<div id="demarrage">
+  <div class="carteLogo"><img src="logo.png" alt="Logo"></div>
+  <h2 id="dTitre">Présence</h2>
+  <p id="dTexte">Chargement de la reconnaissance faciale…</p>
+  <button id="btnDemarrer" disabled>▶ Démarrer le pointage</button>
+</div>
+
+<div id="appli">
+  <div class="heros">
+    <div class="ligneH">
+      <div class="pastilleLogo"><img src="icone-192.png" alt=""></div>
+      <div class="nom"><b id="titre">Présence</b><span id="sousTitre">Pointage des étudiants</span></div>
+      <span class="pill" id="dateJour"></span>
+      <span class="pill live" id="etat"><i></i><span>…</span></span>
+      <span id="horloge">--:--</span>
+    </div>
+    <div class="tuiles">
+      <div class="tuile"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg></span><div><b id="tPresents">0</b><span>Présents aujourd'hui</span></div></div>
+      <div class="tuile"><span class="ic"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><div><b id="tRetards">0</b><span>En retard</span></div></div>
+      <div class="tuile"><span class="ic"><svg class="i" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg></span><div><b id="tDeparts">0</b><span>Départs</span></div></div>
+    </div>
+  </div>
+  <main>
+    <div class="carte carteCam">
+      <div id="cadre">
+        <video id="video" autoplay muted playsinline></video>
+        <canvas id="dessin"></canvas>
+        <div class="coin hg"></div><div class="coin hd"></div><div class="coin bg"></div><div class="coin bd"></div>
+        <div id="ligneScan"></div>
+        <div id="consigne">Regardez la caméra</div>
+        <div id="progReco"></div>
+      </div>
+    </div>
+    <div id="droite">
+      <div class="carte" id="resultat"></div>
+      <div class="carte carteDerniers">
+        <div class="tete"><h3>Derniers passages</h3><span id="nbPresents"></span></div>
+        <div id="derniers"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+const CFG = window.POINTAGE_CONFIG || {};
+const MODELES = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+const CONFIRMATIONS = 3;          // images consécutives reconnaissant la même personne avant de pointer
+const TAILLE_MIN_VISAGE = 0.18;   // le visage doit occuper au moins 18 % de la largeur (évite les gens au loin)
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const dateDu = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+const heureDe = d => pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+const enSec = h => { const [a, b, c] = h.split(":").map(Number); return a * 3600 + b * 60 + (c || 0); };
+function lire(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+function ecrire(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+
+let donnees = lire("borne_donnees", null);  // { nomEcole, heureLimite, antiDoublonMin, etudiants, visages }
+let parMat = {}, matcher = null;
+let candidat = "", compteur = 0, dejaVu = {}, minuterie = null, audioCtx = null;
+const NOM_P = CFG.NOM_PLATEFORME || "Présence";
+document.title = NOM_P; $("titre").textContent = NOM_P; $("dTitre").textContent = NOM_P;
+
+/* ---------- horloge ---------- */
+function majHorloge() {
+  const d = new Date(); $("horloge").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes());
+  const dt = d.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }); $("dateJour").textContent = dt.charAt(0).toUpperCase() + dt.slice(1);
+}
+majHorloge(); setInterval(majHorloge, 1000);
+
+/* ---------- serveur ---------- */
+async function api(action, extra) {
+  const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ action, cle: CFG.CLE_BORNE }, extra || {})) });
+  const j = await r.json(); if (!j.ok) throw new Error(j.erreur || "Erreur"); return j;
+}
+
+/* ---------- liste des étudiants et visages (mise à jour toutes les 5 min) ---------- */
+function appliquerDonnees() {
+  if (!donnees) return;
+  parMat = {}; donnees.etudiants.forEach(e => parMat[e.matricule] = e);
+  const l = Object.keys(donnees.visages || {}).filter(m => parMat[m] && donnees.visages[m].length)
+    .map(m => new faceapi.LabeledFaceDescriptors(m, donnees.visages[m].map(d => new Float32Array(d))));
+  matcher = l.length ? new faceapi.FaceMatcher(l, CFG.SEUIL || 0.5) : null;
+  $("sousTitre").textContent = "Pointage des étudiants";
+}
+async function rafraichirDonnees() {
+  try {
+    const j = await api("borne_donnees");
+    donnees = { nomEcole: j.nomEcole, heureLimite: j.heureLimite, antiDoublonMin: j.antiDoublonMin, etudiants: j.etudiants, visages: j.visages };
+    ecrire("borne_donnees", donnees);
+    if (typeof faceapi !== "undefined" && faceapi.FaceMatcher) appliquerDonnees();
+    return true;
+  } catch (e) { return false; }
+}
+setInterval(rafraichirDonnees, 5 * 60 * 1000);
+
+/* ---------- état ---------- */
+function majEtat(probleme) {
+  const el = $("etat"), txt = el.querySelector("span"), file = lire("borne_file", []);
+  const poser = (cls, t) => { el.className = "pill " + cls; txt.textContent = t; };
+  if (!CFG.SCRIPT_URL) return poser("erreur", "Non configurée (config.js)");
+  if (probleme) return poser("erreur", probleme);
+  const nbVisages = matcher ? matcher.labeledDescriptors.length : 0;
+  if (!nbVisages) return poser("erreur", "Aucun visage inscrit");
+  if (file.length) return poser("attente", file.length + " en attente d'envoi");
+  poser("live", "En ligne");
+}
+
+/* ---------- journal local du jour (pour les doublons et le compteur) ---------- */
+function journal() { const j = lire("borne_journal", { date: "", lignes: {} }), a = dateDu(new Date()); return j.date === a ? j : { date: a, lignes: {} }; }
+const COULEURS = ["#0E6DB5", "#3B4A9E", "#0D8432", "#F29C24", "#7C3AED", "#1E2A78", "#C47A00", "#2B8AC9"];
+function couleurDe(m) { let h = 0; for (const ch of m || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COULEURS[h % COULEURS.length]; }
+function poserChiffre(id, v) { const e = $(id); if (e.textContent !== String(v)) { e.textContent = v; e.classList.remove("pop"); void e.offsetWidth; e.classList.add("pop"); } }
+function majCompteur() {
+  const j = journal(), limite = (donnees && donnees.heureLimite) || "08:00", codes = Object.keys(j.lignes);
+  const retards = codes.filter(m => j.lignes[m].arrivee.slice(0, 5) > limite).length;
+  const departs = codes.filter(m => j.lignes[m].depart).length;
+  poserChiffre("tPresents", codes.length); poserChiffre("tRetards", retards); poserChiffre("tDeparts", departs);
+  $("nbPresents").textContent = codes.length + " aujourd'hui";
+  const evts = [];
+  codes.forEach(m => { const l = j.lignes[m];
+    evts.push({ m, h: l.arrivee, t: l.arrivee.slice(0, 5) > limite ? "ret" : "arr" });
+    if (l.depart) evts.push({ m, h: l.depart, t: "dep" }); });
+  evts.sort((a, b) => b.h.localeCompare(a.h));
+  const z = $("derniers"); z.innerHTML = "";
+  if (!evts.length) { const v = document.createElement("div"); v.className = "videTxt"; v.textContent = "Aucun passage pour l'instant aujourd'hui."; z.appendChild(v); return; }
+  const LIB = { arr: "Arrivée", ret: "Retard", dep: "Départ" };
+  evts.slice(0, 4).forEach((e, i) => {
+    const et = parMat[e.m] || { prenom: "", nom: e.m, classe: "" };
+    const ligne = document.createElement("div"); ligne.className = "evt"; ligne.style.animationDelay = (i * 0.05) + "s";
+    const av = document.createElement("span"); av.className = "av"; av.style.background = couleurDe(e.m);
+    av.textContent = (((et.prenom || "")[0] || "") + ((et.nom || "")[0] || "")).toUpperCase();
+    const qui = document.createElement("div"); qui.className = "qui";
+    const b = document.createElement("b"); b.textContent = (et.prenom ? et.prenom + " " : "") + et.nom;
+    const sm = document.createElement("small"); sm.textContent = et.classe || ""; qui.append(b, sm);
+    const h = document.createElement("div"); h.className = "h"; h.textContent = e.h.slice(0, 5);
+    const tg = document.createElement("small"); tg.className = "t-" + e.t; tg.textContent = LIB[e.t]; h.appendChild(tg);
+    ligne.append(av, qui, h); z.appendChild(ligne);
+  });
+}
+
+/* ---------- son, photo, affichage ---------- */
+function bip(ok) {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = ok ? 880 : 240; o.type = "sine";
+    g.gain.value = .2; o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + (ok ? .18 : .4)); } catch (e) {}
+}
+function prendrePhoto() {
+  const v = $("video"); if (!v.videoWidth) return "";
+  const l = 480, h = Math.round(l * v.videoHeight / v.videoWidth), c = document.createElement("canvas");
+  c.width = l; c.height = h; const x = c.getContext("2d"); x.translate(l, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, l, h);
+  return c.toDataURL("image/jpeg", .6);
+}
+function salutation() { const h = new Date().getHours(); return h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir"; }
+function noeud(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function repos() {
+  const r = $("resultat"); r.className = "carte anime"; r.innerHTML = "";
+  const d = noeud("div", "repos"); const i = document.createElement("img"); i.src = "icone-192.png"; i.alt = ""; d.appendChild(i);
+  r.append(d, noeud("div", "grand", "Regardez la caméra"), noeud("div", "petit", "Le pointage se fait automatiquement"));
+}
+const ICONES = { arrivee: "M14 27l9 9 17-19", retard: "M14 27l9 9 17-19", depart: "M14 27l9 9 17-19", doublon: "M14 27l9 9 17-19", erreur: "M17 17l20 20M37 17L17 37" };
+function afficher(cls, grand, moyen, petit, photo, salut, pastille) {
+  const r = $("resultat"); r.className = "carte " + cls + " anime carteAnime"; r.innerHTML = "";
+  if (photo) {
+    const p = noeud("div", "portrait"), im = document.createElement("img"); im.src = photo; p.appendChild(im);
+    const b = noeud("div", "badgeOk"); b.innerHTML = '<svg width="26" height="26" viewBox="0 0 54 54"><path d="' + ICONES[cls] + '" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    p.appendChild(b); r.appendChild(p);
+  }
+  if (salut) r.appendChild(noeud("div", "salut", salut));
+  if (grand) r.appendChild(noeud("div", "grand", grand));
+  if (moyen) r.appendChild(noeud("div", "moyen", moyen));
+  if (pastille) r.appendChild(noeud("div", "pastille", pastille));
+  if (petit) r.appendChild(noeud("div", "petit", petit));
+  clearTimeout(minuterie);
+  minuterie = setTimeout(repos, 5000);
+}
+repos();
+
+/* ---------- pointage ---------- */
+function pointer(mat) {
+  const now = Date.now();
+  if (dejaVu[mat] && now - dejaVu[mat] < 10000) return; // la personne est encore devant la caméra
+  dejaVu[mat] = now;
+  const e = parMat[mat], nom = e.prenom + " " + e.nom, heure = heureDe(new Date(now));
+  const j = journal(), l = j.lignes[mat], limite = donnees.heureLimite || "08:00";
+  if (l && enSec(heure) - enSec(l.depart || l.arrivee) < (donnees.antiDoublonMin || 2) * 60) {
+    bip(true); afficher("doublon", nom, "", "Pointage déjà fait à " + (l.depart || l.arrivee).slice(0, 5), "", "Déjà enregistré", "✔ Rien à faire"); return;
+  }
+  const photo = prendrePhoto();
+  let type;
+  if (!l) {
+    type = "arrivee";
+    const retard = heure.slice(0, 5) > limite;
+    j.lignes[mat] = { arrivee: heure, depart: "" };
+    afficher(retard ? "retard" : "arrivee", nom, "Arrivée à " + heure.slice(0, 5), e.classe, photo, salutation() + ", bienvenue", retard ? "⏰ En retard · limite " + limite : "✅ À l'heure");
+  } else {
+    type = "depart"; l.depart = heure;
+    afficher("depart", nom, "Départ à " + heure.slice(0, 5), e.classe, photo, "Au revoir", "👋 Bonne fin de journée");
+  }
+  bip(true); ecrire("borne_journal", j); majCompteur();
+
+  const file = lire("borne_file", []), scan = { id: mat + "-" + now, matricule: mat, ts: now, type };
+  file.push(Object.assign({ photo }, scan));
+  if (!ecrire("borne_file", file)) { file[file.length - 1] = scan; ecrire("borne_file", file); } // mémoire pleine : sans photo
+  envoyer();
+}
+
+/* ---------- envoi (file d'attente si pas d'internet) ---------- */
+let envoiEnCours = false;
+async function envoyer() {
+  if (envoiEnCours || !CFG.SCRIPT_URL) return;
+  const lot = lire("borne_file", []).slice(0, 8);
+  if (!lot.length) { majEtat(); return; }
+  envoiEnCours = true;
+  try {
+    await api("borne_pointer", { scans: lot });
+    const faits = new Set(lot.map(s => s.id));
+    ecrire("borne_file", lire("borne_file", []).filter(s => !faits.has(s.id)));
+    majEtat();
+    envoiEnCours = false;
+    if (lire("borne_file", []).length) setTimeout(envoyer, 500);
+    return;
+  } catch (e) { majEtat(e.message === "Failed to fetch" ? "Pas d'internet – les pointages sont gardés" : e.message); }
+  envoiEnCours = false;
+}
+setInterval(envoyer, 30000);
+window.addEventListener("online", envoyer);
+
+/* ---------- boucle de reconnaissance ---------- */
+const opts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.55 });
+async function boucle() {
+  const v = $("video"), cv = $("dessin");
+  if (v.videoWidth) {
+    let r = null;
+    try { r = await faceapi.detectSingleFace(v, opts()).withFaceLandmarks().withFaceDescriptor(); } catch (e) {}
+    cv.width = v.videoWidth; cv.height = v.videoHeight;
+    const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height);
+    if (!r) { candidat = ""; compteur = 0; $("consigne").textContent = "Regardez la caméra"; $("cadre").className = ""; $("progReco").style.width = "0"; }
+    else {
+      const b = r.detection.box; let couleur = "#facc15", texte;
+      if (b.width < v.videoWidth * TAILLE_MIN_VISAGE) { texte = "Approchez-vous"; candidat = ""; compteur = 0; }
+      else if (!matcher) { texte = "Aucun visage inscrit"; couleur = "#f87171"; }
+      else {
+        const m = matcher.findBestMatch(r.descriptor);
+        if (m.label === "unknown") {
+          couleur = "#f87171"; texte = "Visage non reconnu";
+          if (candidat !== "?") { candidat = "?"; compteur = 0; }
+          if (++compteur === 8) { bip(false); afficher("erreur", "Visage non reconnu", "", "Adressez-vous à l'administration", "", "Désolé", "✕ Non inscrit"); }
+        } else {
+          couleur = "#4ade80"; texte = parMat[m.label].prenom + " " + parMat[m.label].nom;
+          if (candidat === m.label) compteur++; else { candidat = m.label; compteur = 1; }
+          if (compteur === CONFIRMATIONS) pointer(m.label);
+        }
+      }
+      x.strokeStyle = couleur; x.lineWidth = 5; x.strokeRect(b.x, b.y, b.width, b.height);
+      $("consigne").textContent = texte;
+      $("cadre").className = couleur === "#4ade80" ? "reconnu" : couleur === "#f87171" ? "inconnu" : "";
+      $("progReco").style.width = couleur === "#4ade80" ? Math.min(100, 100 * compteur / CONFIRMATIONS) + "%" : "0";
+    }
+  }
+  setTimeout(boucle, 200);
+}
+
+/* ---------- démarrage ---------- */
+async function ouvrirCamera() {
+  for (const c of [{ video: { facingMode: "user", width: { ideal: 640 } } }, { video: true }]) {
+    try { $("video").srcObject = await navigator.mediaDevices.getUserMedia(c); await $("video").play(); return true; } catch (e) {}
+  }
+  return false;
+}
+$("btnDemarrer").onclick = async () => {
+  bip(true); // débloque le son
+  $("btnDemarrer").disabled = true; $("btnDemarrer").textContent = "Ouverture de la caméra…";
+  if (!await ouvrirCamera()) { $("btnDemarrer").disabled = false; $("btnDemarrer").textContent = "▶ Réessayer"; $("dTexte").textContent = "Caméra inaccessible : autorisez la caméra pour ce site dans Chrome."; return; }
+  try { await document.documentElement.requestFullscreen(); } catch (e) {}
+  try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (e) {}
+  $("demarrage").classList.add("cache");
+  boucle();
+};
+document.addEventListener("visibilitychange", async () => {   // garde l'écran allumé
+  if (document.visibilityState === "visible") { try { if (navigator.wakeLock) await navigator.wakeLock.request("screen"); } catch (e) {} }
+});
+
+(async () => {
+  majCompteur();
+  if (!CFG.SCRIPT_URL) { $("dTexte").textContent = "Cette borne n'est pas encore configurée : renseignez SCRIPT_URL dans config.js."; majEtat(); return; }
+  if (typeof faceapi === "undefined") { $("dTexte").textContent = "Impossible de charger la reconnaissance faciale. Vérifiez internet puis rechargez la page."; return; }
+  try {
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELES), faceapi.nets.faceLandmark68Net.loadFromUri(MODELES), faceapi.nets.faceRecognitionNet.loadFromUri(MODELES)]);
+  } catch (e) { $("dTexte").textContent = "Impossible de charger la reconnaissance faciale. Vérifiez internet puis rechargez la page."; return; }
+  $("dTexte").textContent = "Récupération de la liste des étudiants…";
+  const ok = await rafraichirDonnees();
+  if (!ok && !donnees) { $("dTexte").textContent = "Impossible de joindre le serveur. Vérifiez internet et la configuration, puis rechargez."; return; }
+  appliquerDonnees(); majCompteur();
+  const nb = matcher ? matcher.labeledDescriptors.length : 0;
+  $("dTexte").textContent = nb + " étudiant(s) avec visage inscrit" + (ok ? "" : " (liste hors ligne)") + ". Touchez le bouton pour commencer.";
+  $("btnDemarrer").disabled = false;
+  majEtat(); envoyer();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1066 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administration</title>
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  :root {
+    --bleu: #0E6DB5; --bleu-f: #0A5592; --indigo: #3B4A9E; --indigo-f: #1E2A78; --ciel: #88CDF2;
+    --jaune: #FCD800; --orange: #F29C24; --vert: #0D8432; --vert-c: #16A34A; --violet: #7C3AED; --rouge: #DC2626;
+    --fond: #F4F6FA; --carte: #fff; --bord: #E8ECF3; --texte: #101828; --gris: #667085; --gris-c: #98A2B3;
+    --ombre: 0 1px 2px rgba(16,24,40,.04), 0 4px 16px rgba(16,24,40,.05);
+    --rayon: 14px;
+  }
+  html, body { margin: 0; }
+  body { font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fond); color: var(--texte); font-size: 14px; }
+  svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .cache { display: none !important; }
+  @keyframes monte { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes zoom { from { opacity: 0; transform: scale(.95); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(22,163,74,.55); } 70% { box-shadow: 0 0 0 7px rgba(22,163,74,0); } 100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); } }
+  @keyframes secoue { 0%,100% { transform: none; } 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
+  .apparait { animation: monte .45s ease both; }
+
+  /* ===== boutons & champs ===== */
+  button { font: inherit; font-weight: 600; font-size: 13.5px; padding: 9px 14px; border-radius: 10px; border: 0; background: var(--bleu); color: white; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; transition: transform .15s, box-shadow .15s, background .15s; }
+  button:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(14,109,181,.25); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.sec { background: white; color: var(--texte); border: 1px solid var(--bord); }
+  button.sec:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(16,24,40,.08); }
+  button.danger { background: #FEF2F2; color: var(--rouge); }
+  button.petit { font-size: 12.5px; padding: 6px 10px; }
+  input, select, textarea { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid #D0D5DD; border-radius: 10px; background: white; color: var(--texte); transition: border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--bleu); box-shadow: 0 0 0 3px rgba(14,109,181,.15); }
+  textarea { width: 100%; min-height: 180px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+
+  /* ===== connexion ===== */
+  #ecranConnexion { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 15% 20%, rgba(136,205,242,.35), transparent 40%), radial-gradient(circle at 85% 85%, rgba(252,216,0,.22), transparent 40%), linear-gradient(135deg, var(--indigo-f), var(--bleu)); }
+  #ecranConnexion::before, #ecranConnexion::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.06); }
+  #ecranConnexion::before { width: 420px; height: 420px; right: -120px; top: -120px; }
+  #ecranConnexion::after { width: 300px; height: 300px; left: -100px; bottom: -100px; }
+  #ecranConnexion .boite { width: 100%; max-width: 400px; background: white; border-radius: 20px; padding: 34px 30px; text-align: center; animation: zoom .5s ease both; position: relative; z-index: 1; box-shadow: 0 30px 60px rgba(0,0,0,.25); }
+  #ecranConnexion img { width: 230px; max-width: 100%; margin-bottom: 10px; }
+  #ecranConnexion .nomP { font-size: 22px; font-weight: 800; color: var(--bleu); margin: 4px 0 2px; }
+  #ecranConnexion .sousP { color: var(--gris); margin: 0 0 22px; }
+  #ecranConnexion input { width: 100%; margin: 0 0 12px; text-align: center; font-size: 16px; padding: 12px; }
+  #ecranConnexion button { width: 100%; justify-content: center; padding: 12px; font-size: 15px; }
+  .erreur { color: var(--rouge); font-size: 13.5px; min-height: 20px; margin: 10px 0 0; }
+  .secoue { animation: secoue .4s; }
+
+  /* ===== structure ===== */
+  #appli { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+  aside { background: linear-gradient(180deg, var(--bleu) 0%, var(--bleu-f) 55%, var(--indigo-f) 100%); color: white; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 20; }
+  .marque { display: flex; align-items: center; gap: 10px; padding: 18px 18px 16px; border-bottom: 1px solid rgba(255,255,255,.12); }
+  .marque .pastilleLogo { width: 42px; height: 42px; border-radius: 12px; background: white; display: flex; align-items: center; justify-content: center; flex: none; }
+  .marque .pastilleLogo img { width: 34px; }
+  .marque b { display: block; font-size: 16px; line-height: 1.15; }
+  .marque small { color: rgba(255,255,255,.7); font-size: 12px; }
+  #btnFermerMenu { display: none; margin-left: auto; background: transparent; padding: 4px; }
+  nav { padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+  nav button { background: transparent; color: rgba(255,255,255,.82); justify-content: flex-start; width: 100%; padding: 10px 12px; font-weight: 500; font-size: 14px; box-shadow: none !important; }
+  nav button:not(.actif):hover:not(:disabled) { background: rgba(255,255,255,.1); transform: none; }
+  nav button.actif { background: white; color: var(--bleu); font-weight: 600; box-shadow: 0 6px 16px rgba(0,0,0,.15) !important; }
+  nav .compteurNav { margin-left: auto; background: var(--jaune); color: var(--indigo-f); font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 99px; }
+  nav .separateur { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.5); padding: 14px 12px 4px; }
+  .utilisateur { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-top: 1px solid rgba(255,255,255,.12); }
+  .utilisateur .rond { width: 36px; height: 36px; border-radius: 50%; background: white; color: var(--bleu); display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .utilisateur b { display: block; font-size: 13.5px; } .utilisateur small { color: rgba(255,255,255,.7); font-size: 11.5px; }
+  .utilisateur button { margin-left: auto; background: rgba(255,255,255,.12); padding: 7px; }
+
+  .principal { min-width: 0; display: flex; flex-direction: column; }
+  .haut { position: sticky; top: 0; z-index: 10; background: rgba(255,255,255,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--bord); display: flex; align-items: center; gap: 14px; padding: 12px 26px; }
+  #btnMenu { display: none; background: transparent; color: var(--texte); padding: 6px; }
+  .haut h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  .haut .sousTitre { color: var(--gris); font-size: 12.5px; }
+  .haut .titres { flex: 1; min-width: 0; }
+  .recherche { position: relative; }
+  .recherche svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--gris-c); width: 16px; height: 16px; }
+  .recherche input { padding-left: 34px; width: 240px; background: #F2F4F7; border-color: transparent; }
+  .cloche { position: relative; background: transparent; color: var(--texte); padding: 8px; }
+  .cloche .point { position: absolute; right: 6px; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--rouge); border: 2px solid white; }
+  .avatarHaut { width: 34px; height: 34px; border-radius: 50%; background: var(--bleu); color: white; display: flex; align-items: center; justify-content: center; font-weight: 700; }
+  main { padding: 24px 26px 40px; max-width: 1240px; width: 100%; }
+  main > section { animation: monte .35s ease both; }
+
+  /* ===== cartes ===== */
+  .carte { background: var(--carte); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 20px; box-shadow: var(--ombre); }
+  .carte h3 { margin: 0; font-size: 16px; font-weight: 700; }
+  .carte .sousTitre { color: var(--gris); font-size: 12.5px; margin: 3px 0 16px; }
+  .enteteCarte { display: flex; align-items: flex-start; gap: 10px; }
+  .enteteCarte > div:first-child { flex: 1; }
+  .lien { color: var(--bleu); font-weight: 600; font-size: 13px; background: none; padding: 4px 0; }
+  .lien:hover:not(:disabled) { box-shadow: none; text-decoration: underline; transform: none; }
+  .grille { display: grid; gap: 18px; margin-bottom: 18px; }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .g2-1 { grid-template-columns: 1.65fr 1fr; }
+  .g1-1 { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g2-1, .g1-1 { grid-template-columns: 1fr; } }
+
+  /* bandeau d'accueil */
+  .heros { position: relative; overflow: hidden; border-radius: 20px; padding: 26px 26px 22px; color: white; margin-bottom: 18px;
+    background: linear-gradient(120deg, var(--bleu) 0%, var(--bleu-f) 50%, var(--indigo-f) 100%); box-shadow: 0 16px 40px rgba(14,109,181,.25); }
+  .heros::before, .heros::after { content: ""; position: absolute; border-radius: 50%; background: rgba(255,255,255,.07); pointer-events: none; }
+  .heros::before { width: 340px; height: 340px; right: -90px; top: -170px; }
+  .heros::after { width: 220px; height: 220px; right: 160px; bottom: -150px; }
+  .heros .ligneTitre { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; position: relative; z-index: 1; }
+  .heros h2 { margin: 0; font-size: 28px; font-weight: 800; }
+  .heros .dateP { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.16); border-radius: 99px; padding: 4px 6px 4px 12px; font-size: 12.5px; }
+  .heros .dateP input { background: transparent; border: 0; color: white; padding: 2px 4px; font-size: 12.5px; font-weight: 600; color-scheme: dark; }
+  .heros .dateP input:focus { box-shadow: none; }
+  .heros p { margin: 6px 0 20px; color: rgba(255,255,255,.82); position: relative; z-index: 1; }
+  .heros .boutonsH { margin-left: auto; display: flex; gap: 8px; }
+  .heros .boutonsH button { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); }
+  .heros .boutonsH button:hover:not(:disabled) { background: rgba(255,255,255,.24); box-shadow: none; }
+  .direct { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; background: rgba(22,163,74,.25); border: 1px solid rgba(134,239,172,.4); padding: 4px 10px; border-radius: 99px; }
+  .direct i { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; animation: pulse 1.8s infinite; }
+  .direct.passe { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.25); } .direct.passe i { background: #CBD5E1; animation: none; }
+  .tuiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; position: relative; z-index: 1; }
+  @media (max-width: 900px) { .tuiles { grid-template-columns: repeat(2, 1fr); } }
+  .tuile { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; padding: 14px 16px; backdrop-filter: blur(4px); animation: zoom .45s ease both; }
+  .tuile:nth-child(2) { animation-delay: .05s; } .tuile:nth-child(3) { animation-delay: .1s; } .tuile:nth-child(4) { animation-delay: .15s; }
+  .tuile .tete { display: flex; align-items: center; gap: 9px; font-size: 12.5px; color: rgba(255,255,255,.85); }
+  .tuile .tete span.ic { width: 30px; height: 30px; border-radius: 9px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+  .tuile .tete svg { width: 16px; height: 16px; }
+  .tuile .val { font-size: 30px; font-weight: 800; margin: 10px 0 2px; font-variant-numeric: tabular-nums; }
+  .tuile .note { font-size: 11.5px; color: rgba(255,255,255,.75); }
+
+  /* cartes de statistiques */
+  .stat { position: relative; animation: zoom .4s ease both; }
+  .stat:nth-child(2) { animation-delay: .05s; } .stat:nth-child(3) { animation-delay: .1s; } .stat:nth-child(4) { animation-delay: .15s; }
+  .stat .tete { display: flex; justify-content: space-between; align-items: flex-start; }
+  .stat .ic { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; background: var(--cf); color: var(--c); }
+  .stat .tendance { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: var(--cf); color: var(--c); }
+  .stat .val { font-size: 28px; font-weight: 800; margin: 14px 0 0; font-variant-numeric: tabular-nums; }
+  .stat .lib { font-weight: 600; margin-top: 2px; }
+  .stat .note { color: var(--gris-c); font-size: 12px; margin-top: 2px; }
+  .stat .prog { display: flex; justify-content: space-between; font-size: 12px; color: var(--gris); margin: 14px 0 6px; }
+  .stat .prog b { color: var(--texte); }
+  .jauge { height: 7px; background: #EEF1F6; border-radius: 99px; overflow: hidden; }
+  .jauge b { display: block; height: 100%; width: 0; background: var(--c); border-radius: 99px; transition: width 1s cubic-bezier(.2,.8,.2,1); }
+  .stat .pied { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--gris-c); margin-top: 8px; }
+
+  /* présence par classe */
+  .onglets2 { display: inline-flex; border: 1px solid var(--bord); border-radius: 10px; padding: 3px; gap: 3px; }
+  .onglets2 button { background: transparent; color: var(--gris); padding: 6px 12px; font-size: 12.5px; box-shadow: none !important; }
+  .onglets2 button:hover:not(:disabled) { transform: none; }
+  .onglets2 button.actif { background: var(--bleu); color: white; }
+  .classe { margin-bottom: 14px; animation: monte .4s ease both; }
+  .classe .ligne { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 13px; }
+  .classe .ligne b { font-weight: 700; }
+  .classe .ligne .info { color: var(--gris-c); font-size: 12px; }
+  .classe .ligne .esp { flex: 1; }
+  .pilule { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 99px; }
+  .p-vert { background: #ECFDF3; color: var(--vert-c); } .p-orange { background: #FFF6E6; color: #B45309; } .p-rouge { background: #FEF2F2; color: var(--rouge); } .p-gris { background: #F2F4F7; color: var(--gris); } .p-bleu { background: #EAF3FB; color: var(--bleu); }
+  .classe .ligne .chiffre { font-weight: 700; min-width: 54px; text-align: right; }
+  .barreC { height: 34px; background: #F2F4F7; border-radius: 9px; overflow: hidden; }
+  .barreC span { display: flex; align-items: center; justify-content: flex-end; height: 100%; width: 0; padding-right: 10px; color: white; font-size: 11.5px; font-weight: 700; border-radius: 9px;
+    background: linear-gradient(90deg, var(--bleu-f), var(--bleu)); transition: width 1s cubic-bezier(.2,.8,.2,1); white-space: nowrap; }
+  .barreC span.ret { background: linear-gradient(90deg, #D97706, var(--orange)); }
+  .miniTuiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; border-top: 1px solid var(--bord); padding-top: 16px; margin-top: 6px; }
+  @media (max-width: 700px) { .miniTuiles { grid-template-columns: repeat(2, 1fr); } }
+  .mini { border-radius: 12px; padding: 12px; text-align: center; background: var(--cf); }
+  .mini svg { color: var(--c); width: 18px; height: 18px; }
+  .mini b { display: block; font-size: 19px; font-weight: 800; margin: 4px 0 2px; }
+  .mini span { font-size: 11.5px; color: var(--gris); }
+
+  /* activité */
+  .activite { display: flex; flex-direction: column; max-height: 440px; overflow: auto; }
+  .evt { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--bord); animation: monte .4s ease both; }
+  .evt:last-child { border-bottom: 0; }
+  .evt .ic { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; flex: none; background: var(--cf); color: var(--c); }
+  .evt .ic svg { width: 16px; height: 16px; }
+  .evt .txt { font-size: 13px; line-height: 1.4; }
+  .evt .txt b { font-weight: 700; }
+  .evt .quand { color: var(--gris-c); font-size: 11.5px; margin-top: 2px; }
+  .enDirect { display: inline-flex; align-items: center; gap: 6px; color: var(--vert-c); font-size: 12px; font-weight: 600; }
+  .enDirect i { width: 7px; height: 7px; border-radius: 50%; background: var(--vert-c); animation: pulse 1.8s infinite; }
+  .videTxt { color: var(--gris-c); text-align: center; padding: 30px 10px; font-size: 13px; }
+
+  /* actions rapides */
+  .actionsR { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .actionR { flex-direction: column; justify-content: center; padding: 22px 14px; border-radius: 14px; text-align: center; color: white; gap: 6px; min-height: 120px; }
+  .actionR svg { width: 26px; height: 26px; margin-bottom: 4px; }
+  .actionR b { font-size: 14px; } .actionR small { font-weight: 500; opacity: .85; font-size: 12px; }
+  .a1 { background: linear-gradient(135deg, var(--bleu), var(--indigo-f)); }
+  .a2 { background: linear-gradient(135deg, #12B76A, var(--vert)); }
+  .a3 { background: linear-gradient(135deg, #FDB022, #EA580C); }
+  .a4 { background: linear-gradient(135deg, #9E77ED, var(--violet)); }
+  .actionR:hover:not(:disabled) { transform: translateY(-3px); box-shadow: 0 12px 24px rgba(16,24,40,.18); }
+
+  /* classement */
+  .podium { display: flex; flex-direction: column; gap: 12px; }
+  .rang { display: flex; align-items: center; gap: 12px; background: #F8FAFC; border-radius: 12px; padding: 12px 14px; animation: monte .4s ease both; }
+  .rang .av { position: relative; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; flex: none; }
+  .rang .av i { position: absolute; top: -7px; right: -7px; width: 20px; height: 20px; border-radius: 50%; background: white; color: var(--texte); font-style: normal; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  .rang .nomR { flex: 1; min-width: 0; } .rang .nomR b { display: block; } .rang .nomR small { color: var(--gris); font-size: 12px; }
+  .rang .heure { text-align: right; } .rang .heure b { display: block; font-size: 16px; } .rang .heure small { color: var(--gris-c); font-size: 11.5px; }
+
+  /* à traiter */
+  .attente { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 900px) { .attente { grid-template-columns: 1fr; } }
+  .boiteA { position: relative; overflow: hidden; border-radius: 14px; padding: 18px; border: 1px solid; }
+  .boiteA::after { content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  .boiteA .tete { display: flex; justify-content: space-between; align-items: center; position: relative; z-index: 1; }
+  .boiteA .ic { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; color: white; }
+  .boiteA .nb { min-width: 34px; height: 34px; border-radius: 99px; display: flex; align-items: center; justify-content: center; color: white; font-weight: 800; padding: 0 8px; }
+  .boiteA h4 { margin: 14px 0 4px; font-size: 15px; }
+  .boiteA p { margin: 0 0 14px; color: var(--gris); font-size: 12.5px; }
+  .boiteA button { width: 100%; justify-content: center; }
+  .bA1 { background: #FFF7ED; border-color: #FED7AA; } .bA1 .ic, .bA1 .nb, .bA1 button { background: #EA580C; }
+  .bA2 { background: #EFF6FF; border-color: #BFDBFE; } .bA2 .ic, .bA2 .nb, .bA2 button { background: var(--bleu); }
+  .bA3 { background: #FEF2F2; border-color: #FECACA; } .bA3 .ic, .bA3 .nb, .bA3 button { background: var(--rouge); }
+  .totalAttente { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--rouge); background: #FEF2F2; padding: 4px 10px; border-radius: 99px; display: inline-flex; align-items: center; gap: 6px; }
+  .totalAttente i { width: 7px; height: 7px; border-radius: 50%; background: var(--rouge); }
+
+  /* tableaux */
+  .barre { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .barre .espace { flex: 1; }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--bord); vertical-align: middle; }
+  th { color: var(--gris); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; background: #F9FAFB; position: sticky; top: 0; z-index: 1; }
+  tbody tr { transition: background .12s; animation: monte .3s ease both; }
+  tbody tr:hover { background: #F7FAFF; }
+  .tableau { max-height: 64vh; overflow: auto; border: 1px solid var(--bord); border-radius: 12px; }
+  .badge { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; }
+  .b-ok { background: #ECFDF3; color: var(--vert-c); } .b-ret { background: #FFF6E6; color: #B45309; } .b-abs { background: #FEF2F2; color: var(--rouge); }
+  .avatar { width: 32px; height: 32px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: white; margin-right: 10px; flex: none; }
+  .cellNom { display: flex; align-items: center; } .cellNom small { display: block; color: var(--gris-c); font-size: 12px; }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  a.photo { color: var(--bleu); text-decoration: none; font-weight: 600; font-size: 12.5px; padding: 3px 8px; border-radius: 8px; background: #EAF3FB; margin-right: 4px; display: inline-block; }
+  a.photo:hover { background: var(--bleu); color: white; }
+  .vide { color: var(--gris-c); padding: 26px; text-align: center; }
+  .aide { color: var(--gris); font-size: 13px; line-height: 1.55; }
+
+  /* inscription */
+  #cadre { position: relative; aspect-ratio: 4 / 3; background: var(--indigo-f); border-radius: 14px; overflow: hidden; }
+  #cadre video, #cadre canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #consigne { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(30,42,120,.9)); color: white; text-align: center; padding: 24px 10px 12px; font-weight: 600; }
+  #compte { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 800; color: var(--jaune); text-shadow: 0 4px 18px rgba(0,0,0,.5); pointer-events: none; }
+  #compte:not(:empty) { animation: zoom .4s ease; }
+  #captures { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  #captures img { width: 92px; height: 69px; object-fit: cover; border-radius: 10px; border: 3px solid var(--vert-c); animation: zoom .3s ease both; }
+  .alerte { background: #FFFAEB; color: #93370D; border: 1px solid #FEDF89; border-radius: 12px; padding: 10px 12px; font-size: 13px; margin: 10px 0; animation: monte .3s ease; }
+  .champ { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+  .champ label { font-size: 12.5px; font-weight: 600; color: var(--gris); }
+
+  /* fenêtre & toast */
+  #fenetre { position: fixed; inset: 0; background: rgba(16,24,40,.5); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+  #fenetre .carte { width: 100%; max-width: 560px; max-height: 90vh; overflow: auto; animation: zoom .25s ease both; }
+  #fenetre h2 { margin: 0 0 14px; font-size: 18px; }
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translate(-50%, 20px); background: var(--indigo-f); color: white; padding: 12px 20px; border-radius: 12px; font-weight: 500; z-index: 60; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; box-shadow: 0 10px 30px rgba(16,24,40,.3); border-left: 4px solid var(--jaune); }
+  #toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+  /* mobile */
+  #voile { display: none; }
+  @media (max-width: 900px) {
+    #appli { grid-template-columns: 1fr; }
+    aside { position: fixed; left: 0; top: 0; bottom: 0; width: 260px; transform: translateX(-100%); transition: transform .25s; }
+    aside.ouvert { transform: none; }
+    #voile.ouvert { display: block; position: fixed; inset: 0; background: rgba(16,24,40,.45); z-index: 15; }
+    #btnMenu, #btnFermerMenu { display: inline-flex; }
+    .recherche { display: none; }
+    main { padding: 16px; } .haut { padding: 10px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= CONNEXION ================= -->
+<div id="ecranConnexion">
+  <div class="boite">
+    <img src="logo.png" alt="Logo">
+    <div class="nomP" id="nomPlateformeLogin">Présence</div>
+    <p class="sousP">Espace administration</p>
+    <form id="formConnexion">
+      <label for="code" class="cache">Code administrateur</label>
+      <input id="code" type="password" autocomplete="current-password" placeholder="Code administrateur" required>
+      <button type="submit" id="btnConnexion">Se connecter</button>
+      <p class="erreur" id="erreurConnexion"></p>
+    </form>
+  </div>
+</div>
+
+<!-- ================= APPLICATION ================= -->
+<div id="appli" class="cache">
+  <aside id="menu">
+    <div class="marque">
+      <div class="pastilleLogo"><img src="icone-192.png" alt=""></div>
+      <div><b id="nomPlateforme">Présence</b><small>Espace administration</small></div>
+      <button id="btnFermerMenu" aria-label="Fermer le menu"><svg class="i" data-i="x"></svg></button>
+    </div>
+    <nav>
+      <button data-onglet="tableau" class="actif"><svg class="i" data-i="grille"></svg>Tableau de bord</button>
+      <button data-onglet="jour"><svg class="i" data-i="horloge"></svg>Pointages</button>
+      <button data-onglet="etudiants"><svg class="i" data-i="users"></svg>Étudiants</button>
+      <button data-onglet="visages"><svg class="i" data-i="camera"></svg>Visages <span class="compteurNav cache" id="navSansVisage">0</span></button>
+      <div class="separateur">Outils</div>
+      <button id="navRapport"><svg class="i" data-i="mail"></svg>Envoyer le rapport</button>
+      <button id="navImporter"><svg class="i" data-i="upload"></svg>Importer depuis Excel</button>
+    </nav>
+    <div class="utilisateur">
+      <div class="rond">A</div>
+      <div><b>Administrateur</b><small id="nomEcoleMenu">IFS-BK</small></div>
+      <button id="btnDeconnexion" title="Se déconnecter" aria-label="Se déconnecter"><svg class="i" data-i="sortie"></svg></button>
+    </div>
+  </aside>
+  <div id="voile"></div>
+
+  <div class="principal">
+    <div class="haut">
+      <button id="btnMenu" aria-label="Menu"><svg class="i" data-i="menu"></svg></button>
+      <div class="titres"><h1 id="titrePage">Tableau de bord</h1><div class="sousTitre" id="sousTitrePage">Vue d'ensemble de la présence</div></div>
+      <div class="recherche"><svg class="i" data-i="loupe"></svg><input id="rechercheGlobale" placeholder="Rechercher un étudiant…"></div>
+      <button class="cloche" id="btnCloche" title="À traiter"><svg class="i" data-i="cloche"></svg><span class="point cache" id="pointCloche"></span></button>
+      <div class="avatarHaut">A</div>
+    </div>
+
+    <main>
+      <!-- ================= TABLEAU DE BORD ================= -->
+      <section id="ongTableau">
+        <div class="heros">
+          <div class="ligneTitre">
+            <h2 id="salut">Bonjour, Administrateur</h2>
+            <span class="dateP"><svg class="i" data-i="calendrier" style="width:14px;height:14px"></svg><input type="date" id="dateJour"></span>
+            <span class="direct" id="direct"><i></i><span>En direct</span></span>
+            <div class="boutonsH">
+              <button id="btnRapport" title="Recevoir le fichier Excel par e-mail"><svg class="i" data-i="telecharger"></svg>Exporter</button>
+              <button id="btnActualiser" title="Actualiser" aria-label="Actualiser"><svg class="i" data-i="refresh"></svg></button>
+            </div>
+          </div>
+          <p id="phraseHeros">Voici la présence du jour</p>
+          <div class="tuiles">
+            <div class="tuile"><div class="tete"><span class="ic"><svg class="i" data-i="check"></svg></span>Présents aujourd'hui</div><div class="val" id="sPresents">–</div><div class="note" id="nPresents">&nbsp;</div></div>
+            <div class="tuile"><div class="tete"><span class="ic"><svg class="i" data-i="horloge"></svg></span>En retard</div><div class="val" id="sRetards">–</div><div class="note" id="nRetards">&nbsp;</div></div>
+            <div class="tuile"><div class="tete"><span class="ic"><svg class="i" data-i="userx"></svg></span>Absents</div><div class="val" id="sAbsents">–</div><div class="note" id="nAbsents">&nbsp;</div></div>
+            <div class="tuile"><div class="tete"><span class="ic"><svg class="i" data-i="courbe"></svg></span>Taux de présence</div><div class="val" id="sTaux">–</div><div class="note" id="nTaux">&nbsp;</div></div>
+          </div>
+        </div>
+
+        <div class="grille g4">
+          <div class="carte stat" style="--c:var(--bleu);--cf:#EAF3FB">
+            <div class="tete"><span class="ic"><svg class="i" data-i="users"></svg></span><span class="tendance" id="tEtuStat">–</span></div>
+            <div class="val" id="sTotal">–</div><div class="lib">Étudiants</div><div class="note">Inscrits sur la plateforme</div>
+            <div class="prog"><span>Visages inscrits</span><b id="pVisages">–</b></div><div class="jauge"><b id="jVisages"></b></div>
+            <div class="pied"><span>Peuvent pointer</span><span id="fVisages">–</span></div>
+          </div>
+          <div class="carte stat" style="--c:var(--vert-c);--cf:#ECFDF3">
+            <div class="tete"><span class="ic"><svg class="i" data-i="check"></svg></span><span class="tendance" id="tHeure">–</span></div>
+            <div class="val" id="sAlheure">–</div><div class="lib">À l'heure</div><div class="note" id="nLimite">Arrivés avant l'heure limite</div>
+            <div class="prog"><span>Ponctualité</span><b id="pPonct">–</b></div><div class="jauge"><b id="jPonct"></b></div>
+            <div class="pied"><span>Sur les présents</span><span id="fPonct">–</span></div>
+          </div>
+          <div class="carte stat" style="--c:#EA580C;--cf:#FFF7ED">
+            <div class="tete"><span class="ic"><svg class="i" data-i="sortie"></svg></span><span class="tendance" id="tDep">–</span></div>
+            <div class="val" id="sDeparts">–</div><div class="lib">Départs</div><div class="note">Sorties enregistrées</div>
+            <div class="prog"><span>Déjà partis</span><b id="pDep">–</b></div><div class="jauge"><b id="jDep"></b></div>
+            <div class="pied"><span>Encore sur place</span><span id="fDep">–</span></div>
+          </div>
+          <div class="carte stat" style="--c:var(--violet);--cf:#F4F3FF">
+            <div class="tete"><span class="ic"><svg class="i" data-i="horloge"></svg></span><span class="tendance" id="tMoy">–</span></div>
+            <div class="val" id="sMoyenne">–</div><div class="lib">Arrivée moyenne</div><div class="note">Heure moyenne d'arrivée</div>
+            <div class="prog"><span>Premier arrivé</span><b id="pPremier">–</b></div><div class="jauge"><b id="jMoy"></b></div>
+            <div class="pied"><span>Dernier arrivé</span><span id="fDernier">–</span></div>
+          </div>
+        </div>
+
+        <div class="grille g2-1">
+          <div class="carte">
+            <div class="enteteCarte">
+              <div><h3>Présence par classe</h3><div class="sousTitre">Taux de présence et retards de chaque classe</div></div>
+              <div class="onglets2"><button class="actif" data-vue="presence">Présence</button><button data-vue="retards">Retards</button></div>
+            </div>
+            <div id="parClasse"></div>
+            <div class="miniTuiles">
+              <div class="mini" style="--c:var(--bleu);--cf:#EAF3FB"><svg class="i" data-i="courbe"></svg><b id="mPointe">–</b><span>Heure de pointe</span></div>
+              <div class="mini" style="--c:var(--vert-c);--cf:#ECFDF3"><svg class="i" data-i="trophee"></svg><b id="mComplet">–</b><span>Classes au complet</span></div>
+              <div class="mini" style="--c:var(--violet);--cf:#F4F3FF"><svg class="i" data-i="grille"></svg><b id="mClasses">–</b><span>Classes</span></div>
+              <div class="mini" style="--c:#B45309;--cf:#FFFAEB"><svg class="i" data-i="horloge"></svg><b id="mLimite">–</b><span>Heure limite</span></div>
+            </div>
+          </div>
+          <div class="carte">
+            <div class="enteteCarte">
+              <div><h3>Activité en direct</h3><div class="sousTitre">Derniers passages à la borne</div></div>
+              <span class="enDirect" id="badgeDirect"><i></i>Direct</span>
+            </div>
+            <div class="activite" id="activite"></div>
+            <div style="text-align:center;margin-top:10px"><button class="lien" id="voirTout">Voir tous les pointages</button></div>
+          </div>
+        </div>
+
+        <div class="grille g1-1">
+          <div class="carte">
+            <h3>Actions rapides</h3><div class="sousTitre">Les tâches les plus fréquentes</div>
+            <div class="actionsR">
+              <button class="actionR a1" id="qAjouter"><svg class="i" data-i="userplus"></svg><b>Ajouter un étudiant</b><small>Nouvelle inscription</small></button>
+              <button class="actionR a2" id="qVisage"><svg class="i" data-i="camera"></svg><b>Inscrire un visage</b><small>Pour la borne</small></button>
+              <button class="actionR a3" id="qImporter"><svg class="i" data-i="upload"></svg><b>Importer Excel</b><small>Liste des étudiants</small></button>
+              <button class="actionR a4" id="qRapport"><svg class="i" data-i="mail"></svg><b>Envoyer le rapport</b><small>Fichier Excel par e-mail</small></button>
+            </div>
+          </div>
+          <div class="carte">
+            <div class="enteteCarte">
+              <div><h3>Les plus ponctuels</h3><div class="sousTitre">Premiers arrivés du jour</div></div>
+              <button class="lien" id="voirPonctuels">Voir tout ›</button>
+            </div>
+            <div class="podium" id="podium"></div>
+          </div>
+        </div>
+
+        <div class="carte" id="blocAttente">
+          <div class="enteteCarte">
+            <div><h3>À traiter</h3><div class="sousTitre">Points qui demandent votre attention</div></div>
+            <span class="totalAttente" id="totalAttente"><i></i><span>0 en attente</span></span>
+          </div>
+          <div class="attente">
+            <div class="boiteA bA1"><div class="tete"><span class="ic"><svg class="i" data-i="camera"></svg></span><span class="nb" id="aVisages">0</span></div>
+              <h4>Visages à inscrire</h4><p>Étudiants qui ne peuvent pas encore pointer à la borne</p><button id="aBtnVisages">Inscrire maintenant ›</button></div>
+            <div class="boiteA bA2"><div class="tete"><span class="ic"><svg class="i" data-i="horloge"></svg></span><span class="nb" id="aRetards">0</span></div>
+              <h4>Retards du jour</h4><p>Étudiants arrivés après l'heure limite</p><button id="aBtnRetards">Voir les retards ›</button></div>
+            <div class="boiteA bA3"><div class="tete"><span class="ic"><svg class="i" data-i="userx"></svg></span><span class="nb" id="aAbsents">0</span></div>
+              <h4>Absents du jour</h4><p>Étudiants qui n'ont pas pointé aujourd'hui</p><button id="aBtnAbsents">Voir les absents ›</button></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= POINTAGES ================= -->
+      <section id="ongJour" class="cache">
+        <div class="carte">
+          <div class="barre">
+            <input type="date" id="dateJour2">
+            <input id="rechJour" placeholder="Rechercher un nom, un matricule…" style="flex:1;min-width:180px">
+            <select id="filtreClasseJour"><option value="">Toutes les classes</option></select>
+            <select id="filtreStatut">
+              <option value="">Tous</option><option value="present">Présents</option>
+              <option value="En retard">En retard</option><option value="Absent">Absents</option>
+            </select>
+          </div>
+          <div class="tableau"><table>
+            <thead><tr><th>Étudiant</th><th>Classe</th><th>Arrivée</th><th>Départ</th><th>Statut</th><th>Photos</th></tr></thead>
+            <tbody id="tJour"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- ================= ÉTUDIANTS ================= -->
+      <section id="ongEtudiants" class="cache">
+        <div class="carte">
+          <div class="barre">
+            <input id="rechEtu" placeholder="Rechercher…" style="flex:1;min-width:180px">
+            <select id="filtreClasseEtu"><option value="">Toutes les classes</option></select>
+            <button id="btnAjouter"><svg class="i" data-i="userplus"></svg>Ajouter un étudiant</button>
+            <button class="sec" id="btnImporter"><svg class="i" data-i="upload"></svg>Importer depuis Excel</button>
+          </div>
+          <p class="aide" id="resumeEtu"></p>
+          <div class="tableau"><table>
+            <thead><tr><th>Matricule</th><th>Nom</th><th>Prénom</th><th>Classe</th><th>Visage</th><th></th></tr></thead>
+            <tbody id="tEtu"></tbody>
+          </table></div>
+        </div>
+      </section>
+
+      <!-- ================= INSCRIPTION DES VISAGES ================= -->
+      <section id="ongVisages" class="cache">
+        <div class="grille g1-1" style="grid-template-columns:1.2fr 1fr">
+          <div class="carte">
+            <div id="cadre">
+              <video id="video" autoplay muted playsinline></video>
+              <canvas id="dessin"></canvas>
+              <div id="compte"></div>
+              <div id="consigne">Chargement de la reconnaissance faciale…</div>
+            </div>
+            <div class="barre" style="margin:12px 0 0"><button id="btnCamera" disabled><svg class="i" data-i="camera"></svg>Démarrer la caméra</button></div>
+          </div>
+          <div class="carte">
+            <h3>Inscrire un étudiant</h3>
+            <div class="sousTitre" id="txtProgression">&nbsp;</div>
+            <div class="jauge" style="--c:var(--vert-c);margin-bottom:16px"><b id="progInscription"></b></div>
+            <div class="champ"><label for="choixEtu">Étudiant</label><select id="choixEtu"></select></div>
+            <p class="aide" id="infoEtu"></p>
+            <button id="btnCapturer" disabled><svg class="i" data-i="camera"></svg>Capturer 3 photos</button>
+            <p class="aide">L'étudiant regarde la caméra. Pendant le compte à rebours, il tourne <b>légèrement</b> la tête : de face, un peu à gauche, un peu à droite. Lumière de face, pas de contre-jour, pas de lunettes de soleil ni de casquette.</p>
+            <div id="captures"></div>
+            <div id="alerteDouble" class="alerte cache"></div>
+            <div class="barre">
+              <button id="btnEnregistrerVisage" disabled><svg class="i" data-i="check"></svg>Enregistrer ce visage</button>
+              <button class="sec" id="btnRecommencer" disabled>Recommencer</button>
+              <span class="espace"></span>
+              <button class="danger petit" id="btnEffacerVisage" disabled>Effacer les visages</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="fenetre" class="cache"><div class="carte" id="fenetreContenu"></div></div>
+<div id="toast"></div>
+
+<script>
+/* ---------- icônes ---------- */
+const ICONES = {
+  grille: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  horloge: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  camera: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>',
+  mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 6-10 7L2 6"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/>',
+  telecharger: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/>',
+  sortie: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>',
+  entree: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="m10 17 5-5-5-5M15 12H3"/>',
+  x: '<path d="M18 6 6 18M6 6l12 12"/>',
+  menu: '<path d="M3 6h18M3 12h18M3 18h18"/>',
+  loupe: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  cloche: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+  calendrier: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+  userx: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5M22 8l-5 5"/>',
+  userplus: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>',
+  courbe: '<path d="m3 17 6-6 4 4 8-8"/><path d="M14 7h7v7"/>',
+  trophee: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  alerte: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>'
+};
+function icone(nom) { return '<svg class="i" viewBox="0 0 24 24">' + (ICONES[nom] || "") + '</svg>'; }
+document.querySelectorAll("svg[data-i]").forEach(s => { s.setAttribute("viewBox", "0 0 24 24"); s.innerHTML = ICONES[s.dataset.i] || ""; });
+
+const CFG = window.POINTAGE_CONFIG || {};
+const NOM_P = CFG.NOM_PLATEFORME || "Présence";
+document.title = "Administration – " + NOM_P;
+document.getElementById("nomPlateformeLogin").textContent = NOM_P;
+document.getElementById("nomPlateforme").textContent = NOM_P;
+const MODELES = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/";
+const $ = id => document.getElementById(id);
+let CODE = "", infoServeur = {};
+let etudiants = [];          // [{matricule, nom, prenom, classe, visages}]
+let visagesConnus = {};      // matricule -> [[128]]
+let pret = false, cameraOk = false;
+let captures = [];           // [{descripteur, photo}]
+let ongletActif = "tableau", vueClasse = "presence";
+
+/* ---------- utilitaires ---------- */
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("on"); clearTimeout(toast.m); toast.m = setTimeout(() => e.classList.remove("on"), 3200); }
+function el(tag, attrs, enfants) {
+  const e = document.createElement(tag);
+  Object.entries(attrs || {}).forEach(([k, v]) => { if (k === "texte") e.textContent = v; else if (k === "classe") e.className = v; else if (k === "html") e.innerHTML = v; else if (k.startsWith("on")) e[k] = v; else e.setAttribute(k, v); });
+  (enfants || []).forEach(c => e.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
+  return e;
+}
+const nomComplet = e => (e.prenom ? e.prenom + " " : "") + e.nom;
+const p2 = n => String(n).padStart(2, "0");
+const ajd = () => { const d = new Date(); return d.getFullYear() + "-" + p2(d.getMonth() + 1) + "-" + p2(d.getDate()); };
+const enSec = h => { const [a, b, c] = String(h).split(":").map(Number); return a * 3600 + b * 60 + (c || 0); };
+const versHeure = s => p2(Math.floor(s / 3600)) + ":" + p2(Math.floor(s % 3600 / 60));
+const dateChoisie = () => $("dateJour").value || ajd();
+
+async function api(action, donnees) {
+  if (!CFG.SCRIPT_URL) throw new Error("L'adresse du script Google n'est pas encore renseignée dans config.js");
+  const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(Object.assign({ action, code: CODE }, donnees || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.erreur || "Erreur");
+  return j;
+}
+
+/* fenêtre de dialogue (remplace confirm/prompt) */
+function fenetre(construire) {
+  return new Promise(res => {
+    const c = $("fenetreContenu"); c.innerHTML = "";
+    const fermer = v => { $("fenetre").classList.add("cache"); res(v); };
+    construire(c, fermer);
+    $("fenetre").classList.remove("cache");
+  });
+}
+function confirmer(titre, texte, libOui, danger) {
+  return fenetre((c, fermer) => {
+    c.appendChild(el("h2", { texte: titre }));
+    c.appendChild(el("p", { texte, classe: "aide" }));
+    c.appendChild(el("div", { classe: "barre" }, [
+      el("span", { classe: "espace" }),
+      el("button", { texte: "Annuler", classe: "sec", onclick: () => fermer(false) }),
+      el("button", { texte: libOui || "Confirmer", classe: danger ? "danger" : "", onclick: () => fermer(true) })
+    ]));
+  });
+}
+
+/* ---------- connexion ---------- */
+$("formConnexion").onsubmit = async ev => {
+  ev.preventDefault();
+  $("erreurConnexion").textContent = ""; $("btnConnexion").disabled = true; $("btnConnexion").textContent = "Connexion…";
+  CODE = $("code").value;
+  try { const j = await api("admin_connexion"); demarrer(j); }
+  catch (e) { $("erreurConnexion").textContent = e.message === "Failed to fetch" ? "Impossible de joindre le serveur (internet ? adresse du script ?)" : e.message; CODE = "";
+    const c = document.querySelector("#ecranConnexion .boite"); c.classList.remove("secoue"); void c.offsetWidth; c.classList.add("secoue"); }
+  $("btnConnexion").disabled = false; $("btnConnexion").textContent = "Se connecter";
+};
+$("btnDeconnexion").onclick = () => { try { sessionStorage.removeItem("codeAdmin"); } catch (e) {} location.reload(); };
+
+async function demarrer(info) {
+  infoServeur = info || {};
+  try { sessionStorage.setItem("codeAdmin", CODE); } catch (e) {}
+  $("ecranConnexion").classList.add("cache"); $("appli").classList.remove("cache");
+  $("nomEcoleMenu").textContent = info.nomEcole ? (info.nomEcole.length > 28 ? "IFS-BK" : info.nomEcole) : "";
+  $("mLimite").textContent = info.heureLimite || "–";
+  $("nLimite").textContent = "Arrivés avant " + (info.heureLimite || "l'heure limite");
+  $("dateJour").value = ajd(); $("dateJour2").value = ajd();
+  await chargerEtudiants();
+  chargerJour();
+}
+(async () => {   // reconnexion automatique dans le même onglet
+  let c = ""; try { c = sessionStorage.getItem("codeAdmin") || ""; } catch (e) {}
+  if (!c) return;
+  CODE = c;
+  try { demarrer(await api("admin_connexion")); } catch (e) { CODE = ""; }
+})();
+
+/* ---------- navigation ---------- */
+const TITRES = {
+  tableau: ["Tableau de bord", "Vue d'ensemble de la présence"],
+  jour: ["Pointages", "Arrivées et départs, jour par jour"],
+  etudiants: ["Étudiants", "Gérer la liste des étudiants"],
+  visages: ["Inscription des visages", "Enregistrer le visage des étudiants pour la borne"]
+};
+document.querySelectorAll("nav button[data-onglet]").forEach(b => b.onclick = () => ouvrirOnglet(b.dataset.onglet));
+function ouvrirOnglet(o) {
+  ongletActif = o;
+  document.querySelectorAll("nav button[data-onglet]").forEach(b => b.classList.toggle("actif", b.dataset.onglet === o));
+  ["tableau", "jour", "etudiants", "visages"].forEach(k => $("ong" + k[0].toUpperCase() + k.slice(1)).classList.toggle("cache", k !== o));
+  $("titrePage").textContent = TITRES[o][0]; $("sousTitrePage").textContent = TITRES[o][1];
+  fermerMenu(); window.scrollTo({ top: 0, behavior: "smooth" });
+  if (o === "tableau" || o === "jour") chargerJour(true);
+  if (o === "visages") preparerVisages();
+}
+function fermerMenu() { $("menu").classList.remove("ouvert"); $("voile").classList.remove("ouvert"); }
+$("btnMenu").onclick = () => { $("menu").classList.add("ouvert"); $("voile").classList.add("ouvert"); };
+$("btnFermerMenu").onclick = fermerMenu; $("voile").onclick = fermerMenu;
+$("rechercheGlobale").oninput = () => { if (ongletActif !== "etudiants") ouvrirOnglet("etudiants"); $("rechEtu").value = $("rechercheGlobale").value; afficherEtudiants(); };
+$("btnCloche").onclick = () => { if (ongletActif !== "tableau") ouvrirOnglet("tableau"); setTimeout(() => $("blocAttente").scrollIntoView({ behavior: "smooth", block: "start" }), 120); };
+const voirJour = statut => { ouvrirOnglet("jour"); $("filtreStatut").value = statut; afficherListe(); };
+$("voirTout").onclick = () => voirJour("");
+$("voirPonctuels").onclick = () => voirJour("present");
+$("aBtnRetards").onclick = () => voirJour("En retard");
+$("aBtnAbsents").onclick = () => voirJour("Absent");
+$("aBtnVisages").onclick = $("qVisage").onclick = () => ouvrirOnglet("visages");
+$("qAjouter").onclick = () => formulaire(null);
+$("qImporter").onclick = $("navImporter").onclick = () => importer();
+$("qRapport").onclick = $("navRapport").onclick = () => envoyerRapport();
+document.querySelectorAll(".onglets2 button").forEach(b => b.onclick = () => {
+  vueClasse = b.dataset.vue; document.querySelectorAll(".onglets2 button").forEach(x => x.classList.toggle("actif", x === b)); afficherClasses();
+});
+
+function remplirClasses() {
+  const classes = [...new Set(etudiants.map(e => e.classe).filter(Boolean))].sort();
+  ["filtreClasseJour", "filtreClasseEtu"].forEach(id => {
+    const s = $(id), v = s.value; s.innerHTML = "";
+    s.appendChild(el("option", { value: "", texte: "Toutes les classes" }));
+    classes.forEach(c => s.appendChild(el("option", { value: c, texte: c })));
+    s.value = v;
+  });
+}
+
+/* ================= DONNÉES DU JOUR ================= */
+let jour = null;
+async function chargerJour(silencieux) {
+  if (!silencieux || !jour) { $("tJour").innerHTML = ""; $("tJour").appendChild(el("tr", {}, [el("td", { colspan: 6, classe: "vide", texte: "Chargement…" })])); }
+  try { jour = await api("admin_pointages", { date: dateChoisie() }); afficherTableau(); afficherListe(); }
+  catch (e) { $("tJour").innerHTML = ""; $("tJour").appendChild(el("tr", {}, [el("td", { colspan: 6, classe: "vide", texte: "Erreur : " + e.message })])); }
+}
+function changerDate(v) { $("dateJour").value = v; $("dateJour2").value = v; chargerJour(); }
+$("dateJour").onchange = () => changerDate($("dateJour").value);
+$("dateJour2").onchange = () => changerDate($("dateJour2").value);
+$("btnActualiser").onclick = () => { chargerEtudiants(); chargerJour(); };
+setInterval(() => {   // actualisation automatique toutes les 30 s quand on regarde aujourd'hui
+  if (CODE && (ongletActif === "tableau" || ongletActif === "jour") && dateChoisie() === ajd() && document.visibilityState === "visible") chargerJour(true);
+}, 30000);
+
+/* compteur animé */
+function compter(id, cible, suffixe) {
+  const e = $(id), depart = parseInt(e.textContent) || 0, t0 = performance.now(); suffixe = suffixe || "";
+  if (depart === cible) { e.textContent = cible + suffixe; return; }
+  const pas = t => { const k = Math.min(1, (t - t0) / 800), v = Math.round(depart + (cible - depart) * (1 - Math.pow(1 - k, 3)));
+    e.textContent = v + suffixe; if (k < 1) requestAnimationFrame(pas); };
+  requestAnimationFrame(pas);
+}
+const pct = (a, b) => b ? Math.round(100 * a / b) : 0;
+function jauge(id, valeur) { requestAnimationFrame(() => requestAnimationFrame(() => { $(id).style.width = Math.max(0, Math.min(100, valeur)) + "%"; })); }
+const COULEURS = ["#0E6DB5", "#3B4A9E", "#0D8432", "#F29C24", "#7C3AED", "#1E2A78", "#C47A00", "#2B8AC9"];
+function couleurDe(m) { let h = 0; for (const ch of m || "") h = (h * 31 + ch.charCodeAt(0)) >>> 0; return COULEURS[h % COULEURS.length]; }
+function initiales(r) { return (((r.prenom || "")[0] || "") + ((r.nom || "")[0] || "")).toUpperCase(); }
+function avatar(r) { return el("span", { classe: "avatar", style: "background:" + couleurDe(r.matricule), texte: initiales(r) }); }
+
+function afficherTableau() {
+  if (!jour) return;
+  const auj = dateChoisie() === ajd();
+  const h = new Date().getHours();
+  $("salut").textContent = (h < 12 ? "Bonjour" : h < 18 ? "Bon après-midi" : "Bonsoir") + ", Administrateur";
+  const dateTxt = new Date(dateChoisie() + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  $("phraseHeros").textContent = auj ? "Voici la présence du jour à l'école" : "Présence du " + dateTxt;
+  const d = $("direct"); d.classList.toggle("passe", !auj);
+  d.querySelector("span").textContent = auj ? "En direct · " + new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : "Archive";
+  $("badgeDirect").classList.toggle("cache", !auj);
+
+  const total = jour.presents + jour.absents, presents = jour.lignes.filter(r => r.statut !== "Absent");
+  const alheure = presents.length - jour.retards, partis = presents.filter(r => r.depart).length;
+  compter("sPresents", jour.presents); compter("sRetards", jour.retards); compter("sAbsents", jour.absents); compter("sTaux", pct(jour.presents, total), " %");
+  $("nPresents").textContent = "sur " + total + " étudiant(s)";
+  $("nRetards").textContent = pct(jour.retards, jour.presents) + " % des présents";
+  $("nAbsents").textContent = pct(jour.absents, total) + " % de l'effectif";
+  $("nTaux").textContent = alheure + " à l'heure · " + jour.retards + " en retard";
+
+  // cartes
+  const avecVisage = etudiants.filter(e => e.visages).length;
+  compter("sTotal", etudiants.length || total); $("tEtuStat").textContent = (etudiants.length - avecVisage) ? (etudiants.length - avecVisage) + " sans visage" : "✔ complet";
+  $("pVisages").textContent = pct(avecVisage, etudiants.length) + " %"; jauge("jVisages", pct(avecVisage, etudiants.length)); $("fVisages").textContent = avecVisage + " / " + etudiants.length;
+  compter("sAlheure", alheure); $("tHeure").textContent = pct(alheure, presents.length) + " %";
+  $("pPonct").textContent = pct(alheure, presents.length) + " %"; jauge("jPonct", pct(alheure, presents.length)); $("fPonct").textContent = alheure + " / " + presents.length;
+  compter("sDeparts", partis); $("tDep").textContent = pct(partis, presents.length) + " %";
+  $("pDep").textContent = pct(partis, presents.length) + " %"; jauge("jDep", pct(partis, presents.length)); $("fDep").textContent = (presents.length - partis) + " étudiant(s)";
+  const arrivees = presents.map(r => enSec(r.arrivee)).sort((a, b) => a - b);
+  if (arrivees.length) {
+    const moy = arrivees.reduce((s, x) => s + x, 0) / arrivees.length;
+    $("sMoyenne").textContent = versHeure(moy); $("pPremier").textContent = versHeure(arrivees[0]); $("fDernier").textContent = versHeure(arrivees[arrivees.length - 1]);
+    const lim = enSec((infoServeur.heureLimite || "08:00") + ":00");
+    $("tMoy").textContent = moy <= lim ? "avant la limite" : "après la limite";
+    jauge("jMoy", Math.max(5, 100 - Math.max(0, (moy - lim) / 36)));
+  } else { $("sMoyenne").textContent = "–"; $("pPremier").textContent = "–"; $("fDernier").textContent = "–"; $("tMoy").textContent = "–"; jauge("jMoy", 0); }
+
+  afficherClasses(); afficherActivite(auj); afficherPodium(presents); afficherAttente();
+}
+
+function afficherClasses() {
+  if (!jour) return;
+  const z = $("parClasse"); z.innerHTML = "";
+  const g = {};
+  jour.lignes.forEach(r => { const c = r.classe || "—"; g[c] = g[c] || { t: 0, pres: 0, ret: 0 }; g[c].t++;
+    if (r.statut !== "Absent") g[c].pres++; if (r.statut === "En retard") g[c].ret++; });
+  const cles = Object.keys(g).sort();
+  $("mClasses").textContent = cles.length;
+  $("mComplet").textContent = cles.filter(c => g[c].pres === g[c].t).length;
+  const parHeure = {}; jour.lignes.forEach(r => { if (r.arrivee) { const hh = r.arrivee.slice(0, 2); parHeure[hh] = (parHeure[hh] || 0) + 1; } });
+  const pointe = Object.entries(parHeure).sort((a, b) => b[1] - a[1])[0];
+  $("mPointe").textContent = pointe ? pointe[0] + " h" : "–";
+  if (!cles.length) { z.appendChild(el("p", { classe: "videTxt", texte: "Aucune classe pour l'instant" })); return; }
+  cles.forEach((c, i) => {
+    const x = g[c], vPres = pct(x.pres, x.t), vRet = pct(x.ret, x.pres);
+    const retards = vueClasse === "retards";
+    const barre = el("span", { classe: retards ? "ret" : "", texte: (retards ? vRet : vPres) + " %" });
+    z.appendChild(el("div", { classe: "classe", style: "animation-delay:" + (i * 0.05) + "s" }, [
+      el("div", { classe: "ligne" }, [el("b", { texte: c }), el("span", { classe: "info", texte: "• " + x.t + " étudiant(s)" }), el("span", { classe: "esp" }),
+        el("span", { classe: "pilule " + (x.ret ? "p-orange" : "p-vert"), texte: x.ret ? x.ret + " retard(s)" : "aucun retard" }),
+        el("span", { classe: "chiffre", texte: retards ? x.ret + " / " + x.pres : x.pres + " / " + x.t })]),
+      el("div", { classe: "barreC" }, [barre])
+    ]));
+    jaugeEl(barre, retards ? vRet : vPres);
+  });
+}
+function jaugeEl(e, v) { requestAnimationFrame(() => requestAnimationFrame(() => { e.style.width = Math.max(v, v ? 12 : 0) + "%"; })); }
+
+function ilYa(heure, auj) {
+  if (!auj) return "à " + heure.slice(0, 5);
+  const m = Math.round((Date.now() - new Date(dateChoisie() + "T" + heure).getTime()) / 60000);
+  if (m < 1) return "à l'instant"; if (m < 60) return "il y a " + m + " min";
+  const hh = Math.floor(m / 60); return "il y a " + hh + " h" + (m % 60 ? " " + p2(m % 60) : "");
+}
+function afficherActivite(auj) {
+  const z = $("activite"); z.innerHTML = "";
+  const evts = [];
+  jour.lignes.forEach(r => {
+    if (r.arrivee) evts.push({ r, h: r.arrivee, type: r.statut === "En retard" ? "retard" : "arrivee" });
+    if (r.depart) evts.push({ r, h: r.depart, type: "depart" });
+  });
+  evts.sort((a, b) => b.h.localeCompare(a.h));
+  if (!evts.length) { z.appendChild(el("div", { classe: "videTxt", texte: "Aucun passage pour l'instant. Les pointages de la borne apparaîtront ici." })); return; }
+  const STY = { arrivee: ["var(--vert-c)", "#ECFDF3", "entree", " est arrivé(e)", "p-vert", "À l'heure"],
+    retard: ["#B45309", "#FFFAEB", "horloge", " est arrivé(e) en retard", "p-orange", "Retard"],
+    depart: ["var(--bleu)", "#EAF3FB", "sortie", " est parti(e)", "p-bleu", "Départ"] };
+  evts.slice(0, 12).forEach((e, i) => {
+    const s = STY[e.type];
+    z.appendChild(el("div", { classe: "evt", style: "--c:" + s[0] + ";--cf:" + s[1] + ";animation-delay:" + (i * 0.04) + "s" }, [
+      el("span", { classe: "ic", html: icone(s[2]) }),
+      el("div", {}, [
+        el("div", { classe: "txt" }, [el("b", { texte: nomComplet(e.r) }), s[3] + " · " + (e.r.classe || "")]),
+        el("div", { classe: "quand" }, [el("span", { classe: "pilule " + s[4], texte: s[5] }), "  " + e.h.slice(0, 5) + " · " + ilYa(e.h, auj)])
+      ])
+    ]));
+  });
+}
+function afficherPodium(presents) {
+  const z = $("podium"); z.innerHTML = "";
+  const tri = presents.slice().sort((a, b) => a.arrivee.localeCompare(b.arrivee)).slice(0, 3);
+  if (!tri.length) { z.appendChild(el("div", { classe: "videTxt", texte: "Le classement apparaîtra avec les premiers pointages." })); return; }
+  const MED = ["#F5B800", "#94A3B8", "#E07B39"];
+  tri.forEach((r, i) => z.appendChild(el("div", { classe: "rang", style: "animation-delay:" + (i * 0.06) + "s" }, [
+    el("span", { classe: "av", style: "background:" + couleurDe(r.matricule) }, [initiales(r), el("i", { style: "background:" + MED[i] + ";color:white", texte: i + 1 })]),
+    el("div", { classe: "nomR" }, [el("b", { texte: nomComplet(r) }), el("small", { texte: (r.classe || "") + " · " + r.matricule })]),
+    el("div", { classe: "heure" }, [el("b", { texte: r.arrivee.slice(0, 5) }), el("small", { texte: "Arrivée" })])
+  ])));
+}
+function afficherAttente() {
+  const sans = etudiants.filter(e => !e.visages).length;
+  $("aVisages").textContent = sans; $("aRetards").textContent = jour ? jour.retards : 0; $("aAbsents").textContent = jour ? jour.absents : 0;
+  const total = sans + (jour ? jour.retards + jour.absents : 0);
+  $("totalAttente").querySelector("span").textContent = total + " en attente";
+  $("pointCloche").classList.toggle("cache", !total);
+  $("navSansVisage").textContent = sans; $("navSansVisage").classList.toggle("cache", !sans);
+}
+
+/* ================= LISTE DES POINTAGES ================= */
+function afficherListe() {
+  if (!jour) return;
+  const q = $("rechJour").value.trim().toLowerCase(), cl = $("filtreClasseJour").value, st = $("filtreStatut").value;
+  const l = jour.lignes.filter(r =>
+    (!q || (r.nom + " " + r.prenom + " " + r.matricule).toLowerCase().includes(q)) &&
+    (!cl || r.classe === cl) &&
+    (!st || (st === "present" ? r.statut !== "Absent" : r.statut === st)))
+    .sort((a, b) => (st === "present" ? (a.arrivee || "").localeCompare(b.arrivee || "") : (b.arrivee || "").localeCompare(a.arrivee || "")) || a.nom.localeCompare(b.nom));
+  const tb = $("tJour"); tb.innerHTML = "";
+  if (!l.length) { tb.appendChild(el("tr", {}, [el("td", { colspan: 6, classe: "vide", texte: "Aucun résultat" })])); return; }
+  l.forEach(r => {
+    const photos = el("td");
+    if (r.photoArrivee) photos.appendChild(el("a", { classe: "photo", href: r.photoArrivee, target: "_blank", rel: "noopener", texte: "📷 Arrivée" }));
+    if (r.photoDepart) photos.appendChild(el("a", { classe: "photo", href: r.photoDepart, target: "_blank", rel: "noopener", texte: "📷 Départ" }));
+    const cls = r.statut === "Absent" ? "b-abs" : r.statut === "En retard" ? "b-ret" : "b-ok";
+    tb.appendChild(el("tr", {}, [
+      el("td", {}, [el("div", { classe: "cellNom" }, [avatar(r), el("div", {}, [nomComplet(r), el("small", { texte: r.matricule })])])]), el("td", { texte: r.classe }),
+      el("td", { texte: r.arrivee ? r.arrivee.slice(0, 5) : "—" }), el("td", { texte: r.depart ? r.depart.slice(0, 5) : "—" }),
+      el("td", {}, [el("span", { classe: "badge " + cls, texte: r.statut })]), photos
+    ]));
+  });
+}
+["rechJour", "filtreClasseJour", "filtreStatut"].forEach(id => $(id).oninput = afficherListe);
+
+async function envoyerRapport() {
+  const b = $("btnRapport"); b.disabled = true;
+  toast("Envoi du fichier Excel en cours…");
+  try { await api("admin_envoyer_rapport", { date: dateChoisie() }); toast("Fichier Excel envoyé par e-mail ✔"); }
+  catch (e) { toast("Erreur : " + e.message); }
+  b.disabled = false;
+}
+$("btnRapport").onclick = envoyerRapport;
+
+/* ================= ÉTUDIANTS ================= */
+async function chargerEtudiants() {
+  try { etudiants = (await api("admin_etudiants")).etudiants; }
+  catch (e) { toast("Erreur : " + e.message); }
+  remplirClasses(); afficherEtudiants(); remplirChoix();
+  if (jour) afficherTableau(); else afficherAttente();
+}
+function afficherEtudiants() {
+  const q = $("rechEtu").value.trim().toLowerCase(), cl = $("filtreClasseEtu").value;
+  const l = etudiants.filter(e => (!q || (e.nom + " " + e.prenom + " " + e.matricule).toLowerCase().includes(q)) && (!cl || e.classe === cl))
+    .sort((a, b) => (a.classe + a.nom + a.prenom).localeCompare(b.classe + b.nom + b.prenom));
+  const sans = etudiants.filter(e => !e.visages).length, fait = etudiants.length - sans;
+  $("progInscription").style.width = (etudiants.length ? 100 * fait / etudiants.length : 0) + "%";
+  $("txtProgression").textContent = fait + " / " + etudiants.length + " étudiants inscrits" + (sans || !etudiants.length ? "" : " 🎉");
+  $("resumeEtu").textContent = etudiants.length + " étudiant(s)" + (sans ? " · " + sans + " sans visage inscrit (ils ne pourront pas pointer)" : etudiants.length ? " · tous ont un visage inscrit ✔" : "");
+  const tb = $("tEtu"); tb.innerHTML = "";
+  if (!l.length) { tb.appendChild(el("tr", {}, [el("td", { colspan: 6, classe: "vide", texte: etudiants.length ? "Aucun résultat" : "Aucun étudiant. Ajoutez-en ou importez votre liste Excel." })])); return; }
+  l.forEach(e => tb.appendChild(el("tr", {}, [
+    el("td", { texte: e.matricule }), el("td", {}, [el("div", { classe: "cellNom" }, [avatar(e), e.nom])]), el("td", { texte: e.prenom }), el("td", { texte: e.classe }),
+    el("td", {}, [el("span", { classe: "badge " + (e.visages ? "b-ok" : "b-abs"), texte: e.visages ? "✔ " + e.visages + " photo(s)" : "Non inscrit" })]),
+    el("td", {}, [el("div", { classe: "actions" }, [
+      el("button", { classe: "petit", texte: "📸 Visage", onclick: () => { ouvrirOnglet("visages"); $("choixEtu").value = e.matricule; choixChange(); } }),
+      el("button", { classe: "sec petit", texte: "Modifier", onclick: () => formulaire(e) }),
+      el("button", { classe: "danger petit", texte: "Supprimer", onclick: () => supprimer(e) })
+    ])])
+  ])));
+}
+["rechEtu", "filtreClasseEtu"].forEach(id => $(id).oninput = afficherEtudiants);
+$("btnAjouter").onclick = () => formulaire(null);
+
+async function formulaire(e) {
+  const champs = {};
+  const ok = await fenetre((c, fermer) => {
+    c.appendChild(el("h2", { texte: e ? "Modifier l'étudiant" : "Ajouter un étudiant" }));
+    [["matricule", "Matricule"], ["nom", "Nom"], ["prenom", "Prénom"], ["classe", "Classe"]].forEach(([k, lib]) => {
+      champs[k] = el("input", { value: e ? e[k] : "" });
+      c.appendChild(el("div", { classe: "champ" }, [el("label", { texte: lib }), champs[k]]));
+    });
+    const err = el("p", { classe: "erreur" }); c.appendChild(err);
+    const bOk = el("button", { texte: "Enregistrer" });
+    bOk.onclick = async () => {
+      bOk.disabled = true; err.textContent = "";
+      try {
+        await api("admin_enregistrer_etudiant", { etudiant: Object.fromEntries(Object.entries(champs).map(([k, i]) => [k, i.value])), ancienMatricule: e ? e.matricule : "" });
+        fermer(true);
+      } catch (x) { err.textContent = x.message; bOk.disabled = false; }
+    };
+    c.appendChild(el("div", { classe: "barre" }, [el("span", { classe: "espace" }), el("button", { texte: "Annuler", classe: "sec", onclick: () => fermer(false) }), bOk]));
+    setTimeout(() => champs.matricule.focus(), 50);
+  });
+  if (ok) { toast("Enregistré ✔"); chargerEtudiants(); }
+}
+
+async function supprimer(e) {
+  if (!await confirmer("Supprimer " + nomComplet(e) + " ?", "L'étudiant et son visage seront supprimés. Ses anciens pointages restent dans l'historique.", "Supprimer", true)) return;
+  try { await api("admin_supprimer_etudiant", { matricule: e.matricule }); toast("Supprimé"); chargerEtudiants(); }
+  catch (x) { toast("Erreur : " + x.message); }
+}
+
+async function importer() {
+  let zone;
+  const lignes = await fenetre((c, fermer) => {
+    c.appendChild(el("h2", { texte: "Importer depuis Excel" }));
+    c.appendChild(el("p", { classe: "aide", texte: "Dans Excel, sélectionnez les 4 colonnes Matricule, Nom, Prénom, Classe (avec ou sans la ligne de titres), copiez (Cmd+C), puis collez ici (Cmd+V). Un matricule qui existe déjà sera mis à jour." }));
+    zone = el("textarea", { placeholder: "ETU001\tTRAORÉ\tAwa\tL1\nETU002\tCOULIBALY\tMoussa\tL1" }); c.appendChild(zone);
+    const info = el("p", { classe: "aide" }); c.appendChild(info);
+    const lire = () => zone.value.split(/\r?\n/).map(l => l.split(/\t|;/).map(x => x.trim())).filter(c => c[0] && c[1] && !/^matricule$/i.test(c[0]))
+      .map(c => ({ matricule: c[0], nom: c[1], prenom: c[2] || "", classe: c[3] || "" }));
+    zone.oninput = () => { const n = lire().length; info.textContent = n ? n + " étudiant(s) détecté(s)" : ""; };
+    c.appendChild(el("div", { classe: "barre" }, [el("span", { classe: "espace" }),
+      el("button", { texte: "Annuler", classe: "sec", onclick: () => fermer(null) }),
+      el("button", { texte: "Importer", onclick: () => fermer(lire()) })]));
+    setTimeout(() => zone.focus(), 50);
+  });
+  if (!lignes || !lignes.length) return;
+  try { const r = await api("admin_importer", { etudiants: lignes }); toast(r.ajoutes + " ajouté(s), " + r.misAJour + " mis à jour ✔"); chargerEtudiants(); }
+  catch (x) { toast("Erreur : " + x.message); }
+}
+$("btnImporter").onclick = importer;
+
+/* ================= INSCRIPTION DES VISAGES ================= */
+function remplirChoix() {
+  const s = $("choixEtu"), v = s.value; s.innerHTML = "";
+  [...etudiants].sort((a, b) => (a.visages ? 1 : 0) - (b.visages ? 1 : 0) || (a.classe + a.nom).localeCompare(b.classe + b.nom))
+    .forEach(e => s.appendChild(el("option", { value: e.matricule, texte: (e.visages ? "✔ " : "• ") + nomComplet(e) + " – " + e.classe + " (" + e.matricule + ")" })));
+  if (v && etudiants.some(e => e.matricule === v)) s.value = v;
+  choixChange();
+}
+function etuChoisi() { return etudiants.find(e => e.matricule === $("choixEtu").value); }
+function choixChange() {
+  const e = etuChoisi();
+  $("infoEtu").textContent = e ? (e.visages ? "Déjà inscrit avec " + e.visages + " photo(s). Vous pouvez en ajouter pour améliorer la reconnaissance." : "Pas encore inscrit.") : "Aucun étudiant : ajoutez-en dans l'onglet Étudiants.";
+  $("btnEffacerVisage").disabled = !(e && e.visages);
+  reinitCaptures();
+}
+$("choixEtu").onchange = choixChange;
+
+let modelesCharges = null;
+async function preparerVisages() {
+  if (!modelesCharges) modelesCharges = (async () => {
+    if (typeof faceapi === "undefined") throw new Error("Reconnaissance faciale non chargée (internet ?)");
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELES), faceapi.nets.faceLandmark68Net.loadFromUri(MODELES), faceapi.nets.faceRecognitionNet.loadFromUri(MODELES)]);
+  })();
+  try {
+    await modelesCharges; pret = true;
+    if (!cameraOk) { $("btnCamera").disabled = false; $("consigne").textContent = "Cliquez sur « Démarrer la caméra »"; }
+  } catch (e) { $("consigne").textContent = e.message; modelesCharges = null; }
+  try { visagesConnus = (await api("admin_visages")).visages; } catch (e) {}
+}
+const opts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+
+$("btnCamera").onclick = async () => {
+  const b = $("btnCamera"); b.disabled = true; b.lastChild.textContent = "Ouverture…"; let err;
+  for (const c of [{ video: { facingMode: "user", width: { ideal: 1280 } } }, { video: true }]) {
+    try { $("video").srcObject = await navigator.mediaDevices.getUserMedia(c); await $("video").play(); cameraOk = true; break; } catch (e) { err = e; }
+  }
+  if (!cameraOk) { b.disabled = false; b.lastChild.textContent = "Réessayer"; $("consigne").textContent = "Caméra inaccessible : " + (err && err.name); return; }
+  b.lastChild.textContent = "Caméra active"; $("btnCapturer").disabled = false; boucleApercu();
+};
+
+let enCapture = false;
+async function boucleApercu() {
+  const v = $("video"), cv = $("dessin");
+  if (!$("ongVisages").classList.contains("cache") && v.videoWidth && !enCapture) {
+    let r = null; try { r = await faceapi.detectSingleFace(v, opts()); } catch (e) {}
+    cv.width = v.videoWidth; cv.height = v.videoHeight; const x = cv.getContext("2d"); x.clearRect(0, 0, cv.width, cv.height);
+    if (r) {
+      const b = r.box, assezGrand = b.width > v.videoWidth * 0.22;
+      x.strokeStyle = assezGrand ? "#4ade80" : "#facc15"; x.lineWidth = 4; x.strokeRect(b.x, b.y, b.width, b.height);
+      $("consigne").textContent = assezGrand ? "Visage bien placé ✔" : "Rapprochez-vous de la caméra";
+    } else $("consigne").textContent = "Aucun visage détecté";
+  }
+  setTimeout(boucleApercu, 300);
+}
+
+function photoDe(v) {
+  const l = 320, h = Math.round(l * v.videoHeight / v.videoWidth), c = document.createElement("canvas");
+  c.width = l; c.height = h; const x = c.getContext("2d"); x.translate(l, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, l, h);
+  return c.toDataURL("image/jpeg", .7);
+}
+const attendre = ms => new Promise(r => setTimeout(r, ms));
+
+function reinitCaptures() {
+  captures = []; $("captures").innerHTML = ""; $("alerteDouble").classList.add("cache");
+  $("btnEnregistrerVisage").disabled = true; $("btnRecommencer").disabled = true;
+}
+$("btnRecommencer").onclick = reinitCaptures;
+
+$("btnCapturer").onclick = async () => {
+  if (!etuChoisi()) { toast("Choisissez d'abord un étudiant"); return; }
+  reinitCaptures(); enCapture = true; $("btnCapturer").disabled = true;
+  const consignes = ["Regardez la caméra, de face", "Tournez légèrement la tête à gauche", "Tournez légèrement la tête à droite"];
+  for (let i = 0; i < 3; i++) {
+    $("consigne").textContent = consignes[i];
+    for (let s = 3; s > 0; s--) { $("compte").textContent = s; await attendre(i === 0 ? 700 : 500); }
+    $("compte").textContent = "";
+    let r = null;
+    for (let essai = 0; essai < 4 && !r; essai++) {
+      try { r = await faceapi.detectSingleFace($("video"), opts()).withFaceLandmarks().withFaceDescriptor(); } catch (e) {}
+      if (!r) await attendre(250);
+    }
+    if (!r) { $("consigne").textContent = "❌ Visage non détecté – photo ignorée"; await attendre(800); continue; }
+    const photo = photoDe($("video"));
+    captures.push({ descripteur: Array.from(r.descriptor), photo });
+    $("captures").appendChild(el("img", { src: photo, alt: "capture " + (i + 1) }));
+  }
+  enCapture = false; $("btnCapturer").disabled = false;
+  if (!captures.length) { $("consigne").textContent = "Aucune photo réussie : rapprochez-vous et recommencez"; return; }
+  $("consigne").textContent = captures.length + " photo(s) prise(s)";
+  $("btnEnregistrerVisage").disabled = false; $("btnRecommencer").disabled = false;
+  verifierDoublon();
+};
+
+/* Empêche d'inscrire la même personne sous deux noms */
+function verifierDoublon() {
+  const mat = $("choixEtu").value;
+  let meilleur = null;
+  Object.entries(visagesConnus).forEach(([m, liste]) => {
+    if (m === mat) return;
+    liste.forEach(d => captures.forEach(c => {
+      const dist = faceapi.euclideanDistance(d, c.descripteur);
+      if (!meilleur || dist < meilleur.dist) meilleur = { m, dist };
+    }));
+  });
+  const a = $("alerteDouble");
+  if (meilleur && meilleur.dist < 0.42) {
+    const autre = etudiants.find(e => e.matricule === meilleur.m);
+    a.textContent = "⚠ Ce visage ressemble fortement à celui de " + (autre ? nomComplet(autre) + " (" + autre.matricule + ")" : meilleur.m) +
+      ". Vérifiez qu'il s'agit bien de la bonne personne avant d'enregistrer.";
+    a.classList.remove("cache");
+  } else a.classList.add("cache");
+}
+
+$("btnEnregistrerVisage").onclick = async () => {
+  const e = etuChoisi(); if (!e || !captures.length) return;
+  const b = $("btnEnregistrerVisage"); b.disabled = true;
+  try {
+    const r = await api("admin_ajouter_visages", { matricule: e.matricule, empreintes: captures.map(c => c.descripteur) });
+    (visagesConnus[e.matricule] = visagesConnus[e.matricule] || []).push(...captures.map(c => c.descripteur));
+    e.visages = r.total;
+    toast("Visage de " + nomComplet(e) + " enregistré ✔");
+    afficherEtudiants(); afficherAttente();
+    const suivant = etudiants.filter(x => !x.visages).sort((a, b) => (a.classe + a.nom).localeCompare(b.classe + b.nom))[0];
+    remplirChoix();
+    if (suivant) { $("choixEtu").value = suivant.matricule; choixChange(); }
+  } catch (x) { toast("Erreur : " + x.message); b.disabled = false; }
+};
+
+$("btnEffacerVisage").onclick = async () => {
+  const e = etuChoisi(); if (!e) return;
+  if (!await confirmer("Effacer le visage de " + nomComplet(e) + " ?", "Il ne pourra plus pointer tant qu'il n'est pas réinscrit.", "Effacer", true)) return;
+  try { await api("admin_effacer_visages", { matricule: e.matricule }); delete visagesConnus[e.matricule]; e.visages = 0; toast("Visage effacé"); afficherEtudiants(); remplirChoix(); afficherAttente(); }
+  catch (x) { toast("Erreur : " + x.message); }
+};
+</script>
+</body>
+</html>
