@@ -107,7 +107,10 @@
   .g4 { grid-template-columns: repeat(4, 1fr); }
   .g2-1 { grid-template-columns: 1.65fr 1fr; }
   .g1-1 { grid-template-columns: 1fr 1fr; }
+  .gVisages { grid-template-columns: 1.2fr 1fr; }
   @media (max-width: 1100px) { .g4 { grid-template-columns: repeat(2, 1fr); } .g2-1, .g1-1 { grid-template-columns: 1fr; } }
+  @media (max-width: 850px) { .gVisages { grid-template-columns: 1fr; } }
+  @media (max-width: 520px) { .g4 { grid-template-columns: 1fr; } .heros h2 { font-size: 22px; } .heros .boutonsH { margin-left: 0; } .haut h1 { font-size: 17px; } }
 
   /* bandeau d'accueil */
   .heros { position: relative; overflow: hidden; border-radius: 20px; padding: 26px 26px 22px; color: white; margin-bottom: 18px;
@@ -246,7 +249,9 @@
 
   /* inscription */
   #cadre { position: relative; aspect-ratio: 4 / 3; background: var(--indigo-f); border-radius: 14px; overflow: hidden; }
-  #cadre video, #cadre canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #cadre video, #cadre canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cadre.miroir video, #cadre.miroir canvas { transform: scaleX(-1); }
+  #typeCamera { position: absolute; top: 10px; left: 10px; z-index: 3; background: rgba(16,24,40,.6); color: white; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 99px; }
   #consigne { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, rgba(30,42,120,.9)); color: white; text-align: center; padding: 24px 10px 12px; font-weight: 600; }
   #compte { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 800; color: var(--jaune); text-shadow: 0 4px 18px rgba(0,0,0,.5); pointer-events: none; }
   #compte:not(:empty) { animation: zoom .4s ease; }
@@ -473,15 +478,16 @@
 
       <!-- ================= INSCRIPTION DES VISAGES ================= -->
       <section id="ongVisages" class="cache">
-        <div class="grille g1-1" style="grid-template-columns:1.2fr 1fr">
+        <div class="grille gVisages">
           <div class="carte">
             <div id="cadre">
               <video id="video" autoplay muted playsinline></video>
               <canvas id="dessin"></canvas>
               <div id="compte"></div>
               <div id="consigne">Chargement de la reconnaissance faciale…</div>
+              <span id="typeCamera" class="cache"></span>
             </div>
-            <div class="barre" style="margin:12px 0 0"><button id="btnCamera" disabled><svg class="i" data-i="camera"></svg>Démarrer la caméra</button></div>
+            <div class="barre" style="margin:12px 0 0"><button id="btnCamera" disabled><svg class="i" data-i="camera"></svg>Démarrer la caméra</button><button class="sec cache" id="btnBasculer"><svg class="i" data-i="refresh"></svg>Changer de caméra</button></div>
           </div>
           <div class="carte">
             <h3>Inscrire un étudiant</h3>
@@ -962,13 +968,41 @@ async function preparerVisages() {
 }
 const opts = () => new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
 
-$("btnCamera").onclick = async () => {
-  const b = $("btnCamera"); b.disabled = true; b.lastChild.textContent = "Ouverture…"; let err;
-  for (const c of [{ video: { facingMode: "user", width: { ideal: 1280 } } }, { video: true }]) {
-    try { $("video").srcObject = await navigator.mediaDevices.getUserMedia(c); await $("video").play(); cameraOk = true; break; } catch (e) { err = e; }
+/* Caméra : arrière par défaut sur téléphone/tablette (l'agent photographie l'étudiant), avant sur ordinateur */
+const estMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+let sensCamera = estMobile ? "environment" : "user";
+async function ouvrirCamera(sens) {
+  const v = $("video");
+  if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+  let err, flux = null;
+  for (const c of [{ video: { facingMode: { exact: sens }, width: { ideal: 1280 } } }, { video: { facingMode: sens, width: { ideal: 1280 } } }, { video: true }]) {
+    try { flux = await navigator.mediaDevices.getUserMedia(c); break; } catch (e) { err = e; }
   }
-  if (!cameraOk) { b.disabled = false; b.lastChild.textContent = "Réessayer"; $("consigne").textContent = "Caméra inaccessible : " + (err && err.name); return; }
-  b.lastChild.textContent = "Caméra active"; $("btnCapturer").disabled = false; boucleApercu();
+  if (!flux) throw err || new Error("Caméra inaccessible");
+  v.srcObject = flux; await v.play();
+  // sens réellement obtenu (un ordinateur n'a souvent qu'une caméra avant)
+  const reglage = (flux.getVideoTracks()[0].getSettings && flux.getVideoTracks()[0].getSettings()) || {};
+  sensCamera = reglage.facingMode || sens;
+  const avant = sensCamera !== "environment";
+  $("cadre").classList.toggle("miroir", avant);
+  $("typeCamera").textContent = avant ? "Caméra avant (selfie)" : "Caméra arrière";
+  $("typeCamera").classList.remove("cache");
+}
+$("btnCamera").onclick = async () => {
+  const b = $("btnCamera"); b.disabled = true; b.lastChild.textContent = "Ouverture…";
+  try { await ouvrirCamera(sensCamera); cameraOk = true; }
+  catch (err) { b.disabled = false; b.lastChild.textContent = "Réessayer"; $("consigne").textContent = "Caméra inaccessible : " + (err && err.name || err); return; }
+  b.classList.add("cache");
+  // bouton « Changer de caméra » seulement s'il y a plusieurs caméras
+  try { const n = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === "videoinput").length; $("btnBasculer").classList.toggle("cache", n < 2); } catch (e) {}
+  $("btnCapturer").disabled = false; boucleApercu();
+};
+$("btnBasculer").onclick = async () => {
+  if (enCapture) return;
+  const b = $("btnBasculer"); b.disabled = true;
+  try { await ouvrirCamera(sensCamera === "environment" ? "user" : "environment"); }
+  catch (e) { toast("Impossible de changer de caméra"); try { await ouvrirCamera(sensCamera); } catch (x) {} }
+  b.disabled = false;
 };
 
 let enCapture = false;
@@ -988,7 +1022,9 @@ async function boucleApercu() {
 
 function photoDe(v) {
   const l = 320, h = Math.round(l * v.videoHeight / v.videoWidth), c = document.createElement("canvas");
-  c.width = l; c.height = h; const x = c.getContext("2d"); x.translate(l, 0); x.scale(-1, 1); x.drawImage(v, 0, 0, l, h);
+  c.width = l; c.height = h; const x = c.getContext("2d");
+  if ($("cadre").classList.contains("miroir")) { x.translate(l, 0); x.scale(-1, 1); }
+  x.drawImage(v, 0, 0, l, h);
   return c.toDataURL("image/jpeg", .7);
 }
 const attendre = ms => new Promise(r => setTimeout(r, ms));
