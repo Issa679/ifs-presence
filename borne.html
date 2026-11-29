@@ -56,7 +56,10 @@
 
   /* ===== contenu ===== */
   main { display: grid; grid-template-columns: 1.25fr 1fr; gap: 18px; padding: 18px; min-height: 0; }
-  @media (orientation: portrait) { main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.1fr) minmax(0, 1fr); } }
+  @media (orientation: portrait) and (min-width: 761px) {
+    main { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
+    main #droite { flex-direction: row; } main #resultat { flex: 1.3; } main .carteDerniers { flex: 1; }
+  }
   .carte { background: white; border: 1px solid var(--bord); border-radius: 18px; box-shadow: var(--ombre); }
   .carteCam { padding: 12px; display: flex; min-height: 0; }
   #cadre { position: relative; flex: 1; background: #0b1340; border-radius: 14px; overflow: hidden; min-height: 0; }
@@ -121,7 +124,32 @@
   #demarrage button { font: inherit; font-size: 20px; font-weight: 700; padding: 15px 34px; border-radius: 14px; border: 0; background: var(--jaune); color: var(--indigo-f); box-shadow: 0 10px 30px rgba(0,0,0,.25); animation: monte .5s .35s ease both; position: relative; cursor: pointer; }
   #demarrage button:disabled { opacity: .55; }
   .cache { display: none !important; }
-  @media (max-height: 700px) { .tuiles { display: none; } #horloge { font-size: 30px; } }
+  @media (max-height: 700px) and (min-width: 761px) { .tuiles { display: none; } #horloge { font-size: 30px; } }
+  /* ===== téléphone / écran étroit ===== */
+  @media (max-width: 760px) {
+    html, body { overflow: auto; height: auto; }
+    #appli { height: auto; min-height: 100%; display: block; }
+    .heros { margin: 10px 10px 0; padding: 14px; border-radius: 18px; }
+    .ligneH { flex-wrap: wrap; gap: 10px; }
+    .pastilleLogo { width: 44px; height: 44px; border-radius: 12px; } .pastilleLogo img { width: 34px; }
+    .ligneH .nom { flex: 1 1 calc(100% - 140px); }
+    .ligneH .nom b { font-size: 18px; } .ligneH .nom span { font-size: 12px; }
+    #horloge { font-size: 26px; }
+    .ligneH .pill { order: 3; font-size: 11.5px; padding: 4px 10px; }
+    .tuiles { gap: 8px; margin-top: 12px; }
+    .tuile { padding: 9px 10px; gap: 8px; } .tuile .ic { display: none; }
+    .tuile b { font-size: 21px; } .tuile span { font-size: 11px; line-height: 1.2; display: block; }
+    main { display: flex; flex-direction: column; gap: 12px; padding: 12px 10px 16px; }
+    .carteCam { padding: 8px; }
+    #cadre { flex: none; width: 100%; aspect-ratio: 4 / 5; }
+    #consigne { font-size: 17px; padding: 30px 10px 12px; }
+    .coin { width: 40px; height: 40px; border-width: 5px; }
+    #droite { gap: 12px; }
+    #resultat { flex: none; min-height: 290px; padding: 22px 16px; }
+    #resultat .grand { font-size: 27px; } #resultat .moyen { font-size: 19px; }
+    .repos { width: 110px; height: 110px; } .repos img { width: 84px; }
+    .carteDerniers { flex: none; } #derniers { overflow: visible; }
+  }
 </style>
 </head>
 <body>
