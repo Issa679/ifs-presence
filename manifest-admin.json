@@ -1,0 +1,15 @@
+{
+  "id": "ifs-presence-admin",
+  "name": "IFS-BK Présence – Admin",
+  "short_name": "IFS Admin",
+  "start_url": "admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F4F6FA",
+  "theme_color": "#0E6DB5",
+  "icons": [
+    { "src": "icone-admin-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-admin-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
