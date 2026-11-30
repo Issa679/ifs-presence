@@ -228,10 +228,16 @@ majHorloge(); setInterval(majHorloge, 1000);
 
 /* ---------- serveur ---------- */
 async function api(action, extra) {
-  const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(Object.assign({ action, cle: CFG.CLE_BORNE }, extra || {})) });
-  const j = await r.json(); if (!j.ok) throw new Error(j.erreur || "Erreur"); return j;
+  const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctrl.signal,
+      body: JSON.stringify(Object.assign({ action, cle: CFG.CLE_BORNE }, extra || {})) });
+    const j = await r.json(); if (!j.ok) throw new Error(j.erreur || "Erreur"); return j;
+  } catch (e) { if (e.name === "AbortError") throw new Error("Failed to fetch"); throw e; }
+  finally { clearTimeout(minuteur); }
 }
+/* Réveille le script Google dès l'ouverture (il est en veille après la nuit), pendant le chargement du reste */
+if (CFG.SCRIPT_URL) { try { fetch(CFG.SCRIPT_URL, { mode: "no-cors" }).catch(() => {}); } catch (e) {} }
 
 /* ---------- liste des étudiants et visages (mise à jour toutes les 5 min) ---------- */
 function appliquerDonnees() {
@@ -447,14 +453,28 @@ document.addEventListener("visibilitychange", async () => {   // garde l'écran 
   try {
     await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELES), faceapi.nets.faceLandmark68Net.loadFromUri(MODELES), faceapi.nets.faceRecognitionNet.loadFromUri(MODELES)]);
   } catch (e) { $("dTexte").textContent = "Impossible de charger la reconnaissance faciale. Vérifiez internet puis rechargez la page."; return; }
+  const pret = (txt) => {
+    appliquerDonnees(); majCompteur();
+    const nb = matcher ? matcher.labeledDescriptors.length : 0;
+    $("dTexte").textContent = nb + " étudiant(s) avec visage inscrit" + txt + ". Touchez le bouton pour commencer.";
+    $("btnDemarrer").disabled = false; majEtat();
+  };
+  if (donnees) {
+    // Liste déjà enregistrée sur la tablette : on démarre tout de suite, la mise à jour se fait en arrière-plan
+    pret(" · mise à jour en cours");
+    rafraichirDonnees().then(ok => {
+      if (!$("demarrage").classList.contains("cache")) pret(ok ? "" : " (liste hors ligne)");
+      majEtat(); envoyer();
+    });
+    return;
+  }
   $("dTexte").textContent = "Récupération de la liste des étudiants…";
+  const lent = setTimeout(() => { $("dTexte").textContent = "Le serveur Google se réveille (jusqu'à 30 secondes le matin)…"; }, 6000);
   const ok = await rafraichirDonnees();
+  clearTimeout(lent);
   if (!ok && !donnees) { $("dTexte").textContent = "Impossible de joindre le serveur. Vérifiez internet et la configuration, puis rechargez."; return; }
-  appliquerDonnees(); majCompteur();
-  const nb = matcher ? matcher.labeledDescriptors.length : 0;
-  $("dTexte").textContent = nb + " étudiant(s) avec visage inscrit" + (ok ? "" : " (liste hors ligne)") + ". Touchez le bouton pour commencer.";
-  $("btnDemarrer").disabled = false;
-  majEtat(); envoyer();
+  pret(ok ? "" : " (liste hors ligne)");
+  envoyer();
 })();
 </script>
 </body>

@@ -574,12 +574,18 @@ const dateChoisie = () => $("dateJour").value || ajd();
 
 async function api(action, donnees) {
   if (!CFG.SCRIPT_URL) throw new Error("L'adresse du script Google n'est pas encore renseignée dans config.js");
-  const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(Object.assign({ action, code: CODE }, donnees || {})) });
-  const j = await r.json();
-  if (!j.ok) throw new Error(j.erreur || "Erreur");
-  return j;
+  const ctrl = new AbortController(), minuteur = setTimeout(() => ctrl.abort(), 60000);
+  try {
+    const r = await fetch(CFG.SCRIPT_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, signal: ctrl.signal,
+      body: JSON.stringify(Object.assign({ action, code: CODE }, donnees || {})) });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.erreur || "Erreur");
+    return j;
+  } catch (e) { if (e.name === "AbortError") throw new Error("Le serveur met trop de temps à répondre. Vérifiez internet et réessayez."); throw e; }
+  finally { clearTimeout(minuteur); }
 }
+/* Réveille le script Google dès l'ouverture de la page, pendant que l'on tape le code */
+if (CFG.SCRIPT_URL) { try { fetch(CFG.SCRIPT_URL, { mode: "no-cors" }).catch(() => {}); } catch (e) {} }
 
 /* fenêtre de dialogue (remplace confirm/prompt) */
 function fenetre(construire) {
@@ -607,9 +613,10 @@ $("formConnexion").onsubmit = async ev => {
   ev.preventDefault();
   $("erreurConnexion").textContent = ""; $("btnConnexion").disabled = true; $("btnConnexion").textContent = "Connexion…";
   CODE = $("code").value;
-  try { const j = await api("admin_connexion"); demarrer(j); }
+  const lent = setTimeout(() => { $("btnConnexion").textContent = "Réveil du serveur… (jusqu'à 30 s)"; }, 5000);
+  try { const j = await api("admin_connexion"); clearTimeout(lent); demarrer(j); }
   catch (e) { $("erreurConnexion").textContent = e.message === "Failed to fetch" ? "Impossible de joindre le serveur (internet ? adresse du script ?)" : e.message; CODE = "";
-    const c = document.querySelector("#ecranConnexion .boite"); c.classList.remove("secoue"); void c.offsetWidth; c.classList.add("secoue"); }
+    clearTimeout(lent); const c = document.querySelector("#ecranConnexion .boite"); c.classList.remove("secoue"); void c.offsetWidth; c.classList.add("secoue"); }
   $("btnConnexion").disabled = false; $("btnConnexion").textContent = "Se connecter";
 };
 $("btnDeconnexion").onclick = () => { try { sessionStorage.removeItem("codeAdmin"); } catch (e) {} location.reload(); };
@@ -622,8 +629,7 @@ async function demarrer(info) {
   $("mLimite").textContent = info.heureLimite || "–";
   $("nLimite").textContent = "Arrivés avant " + (info.heureLimite || "l'heure limite");
   $("dateJour").value = ajd(); $("dateJour2").value = ajd();
-  await chargerEtudiants();
-  chargerJour();
+  await Promise.all([chargerEtudiants(), chargerJour()]);   // en parallèle : deux fois plus rapide
 }
 (async () => {   // reconnexion automatique dans le même onglet
   let c = ""; try { c = sessionStorage.getItem("codeAdmin") || ""; } catch (e) {}
