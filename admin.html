@@ -608,6 +608,30 @@ function confirmer(titre, texte, libOui, danger) {
   });
 }
 
+/* ---------- mise à jour automatique ----------
+   Toutes les 10 min (et au retour sur l'appli), la page vérifie si une nouvelle version a été publiée.
+   Si oui, un bandeau propose d'actualiser. */
+let empreintePage = null;
+async function empreinte() {
+  const r = await fetch(location.pathname + "?verif=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("x");
+  const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h + ":" + t.length;
+}
+async function verifierMaj() {
+  try {
+    const e = await empreinte();
+    if (!empreintePage) { empreintePage = e; return; }
+    if (e !== empreintePage && !$("bandeauMaj")) {
+      const b = el("div", { id: "bandeauMaj", style: "position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:70;background:var(--indigo-f);color:white;padding:12px 14px 12px 18px;border-radius:14px;display:flex;align-items:center;gap:12px;box-shadow:0 12px 30px rgba(16,24,40,.35);border-left:4px solid var(--jaune);font-weight:500;max-width:calc(100% - 24px)" },
+        ["Une nouvelle version est disponible", el("button", { texte: "Actualiser", style: "background:var(--jaune);color:var(--indigo-f)", onclick: () => location.reload() })]);
+      document.body.appendChild(b);
+    }
+  } catch (x) {}
+}
+verifierMaj();
+setInterval(verifierMaj, 10 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifierMaj(); });
+
 /* ---------- connexion ---------- */
 $("formConnexion").onsubmit = async ev => {
   ev.preventDefault();

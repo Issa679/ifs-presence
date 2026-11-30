@@ -426,6 +426,23 @@ async function boucle() {
   setTimeout(boucle, 200);
 }
 
+/* ---------- mise à jour automatique ----------
+   Toutes les 10 min, la borne vérifie si une nouvelle version de la page a été publiée sur GitHub.
+   Si oui, elle se recharge toute seule à un moment calme (personne devant la caméra). */
+let empreintePage = null, majDispo = false;
+async function empreinte() {
+  const r = await fetch(location.pathname + "?verif=" + Date.now(), { cache: "no-store" });
+  if (!r.ok) throw new Error("x");
+  const t = await r.text(); let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return h + ":" + t.length;
+}
+empreinte().then(e => empreintePage = e).catch(() => {});
+setInterval(async () => {
+  try { const e = await empreinte(); if (empreintePage && e !== empreintePage) majDispo = true; } catch (x) {}
+}, 10 * 60 * 1000);
+setInterval(() => {   // recharge seulement quand personne n'est devant la caméra et que rien n'est affiché
+  if (majDispo && !candidat && $("resultat").querySelector(".repos")) location.reload();
+}, 5000);
+
 /* ---------- démarrage ---------- */
 async function ouvrirCamera() {
   for (const c of [{ video: { facingMode: "user", width: { ideal: 640 } } }, { video: true }]) {
